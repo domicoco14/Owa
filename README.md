@@ -1,86 +1,16 @@
-# 🚗 Shride (Shared Ride Platform)
+# React + Vite
 
-Shride is a ride-sharing platform that allows users to share rides and split transportation costs. It connects drivers with empty seats to passengers heading in the same direction, making daily commuting more affordable and efficient.
+This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
 
----
+Currently, two official plugins are available:
 
-## 📌 Problem
+- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
+- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
 
-Transportation is expensive and unpredictable, especially for daily commuters. Many cars also have empty seats, leading to wasted resources.
+## React Compiler
 
-Shride aims to solve:
-- High ride-hailing costs  
-- Daily commuting stress  
-- Underutilized car space  
+The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
 
----
+## Expanding the ESLint configuration
 
-## 💡 Solution
-
-Shride allows users to:
-- Share rides with others going in the same direction  
-- Split transport costs within the app  
-- Book rides ahead of time  
-- Use structured pickup points instead of random stops  
-
----
-
-## 👥 User Types
-
-### 🚘 Drivers
-- Create rides based on their route and schedule  
-- Earn extra income from empty seats  
-- Avoid unnecessary detours with fixed pickup points  
-
-### 🧍 Passengers
-- Book available seats in advance  
-- Pay less compared to traditional ride-hailing apps  
-- Enjoy a more predictable and comfortable commute  
-
----
-
-## ⚙️ Key Features
-
-- Ride creation and booking  
-- Cost splitting system  
-- Scheduled trips (like booking a bus/train)  
-- Pickup point system  
-- Route optimization (planned with maps integration)  
-
----
-
-## 🧠 Future Improvements (AI Integration)
-
-- Smart ride matching based on routes  
-- Dynamic pricing suggestions  
-- Route optimization using AI  
-- In-app assistant for booking rides  
-
----
-
-## 🛠️ Tech Stack (Planned)
-
-- Frontend: (To be decided)  
-- Backend: (To be decided)  
-- Database: (To be decided)  
-- Maps Integration: Google Maps API  
-
----
-
-## 🚀 Project Status
-
-This project is currently in the **idea / planning stage**.  
-We are working towards building an MVP (Minimum Viable Product).
-
----
-
-## 🤝 Contributors
-
-- Your Name  
-- Your Partner's Name  
-
----
-
-## 📬 Contact
-
-For questions or collaboration, feel free to reach out.
+If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.

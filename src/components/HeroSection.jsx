@@ -1,0 +1,58 @@
+import React from 'react';
+import { Link } from 'react-router-dom';
+import './HeroSection.css';
+
+const HeroSection = () => {
+  return (
+    <section className="hero-section">
+      {/* Dynamic Background */}
+      <div className="hero-bg" style={{ backgroundImage: 'url(/bg.png)' }}></div>
+      <div className="hero-overlay"></div>
+
+      <div className="container hero-container">
+        
+        {/* Navigation */}
+        <nav className="hero-nav animate-fade-in-up">
+          <div className="logo text-white">
+            <span className="logo-icon">🚗</span> Shride
+          </div>
+          <div className="nav-links">
+            <a href="#how-it-works">How it Works</a>
+            <a href="#features">Features</a>
+          </div>
+          <div className="nav-actions">
+            <Link to="/auth" className="btn btn-outline-light">Log in</Link>
+          </div>
+        </nav>
+
+        {/* Main Content */}
+        <div className="hero-content">
+          <div className="hero-text-content">
+            <h1 className="hero-heading animate-fade-in-up delay-100">
+              SMARTER, <br/>
+              <span className="highlight-gold">CHEAPER</span> <br/>
+              DAILY COMMUTES
+            </h1>
+            <p className="hero-subtitle text-white animate-fade-in-up delay-200">
+              Share rides, split costs, and get to work without the stress. Shride helps you plan your trips, save money, and travel smarter—every day.
+            </p>
+            <div className="hero-cta animate-fade-in-up delay-300">
+              <button className="btn btn-gold btn-large">FIND A RIDE</button>
+              <button className="btn btn-outline-light btn-large" style={{ marginLeft: '16px' }}>OFFER A RIDE</button>
+            </div>
+            <p className="hero-trust animate-fade-in-up delay-300">
+              <span style={{color: 'var(--color-gold)'}}>✔</span> Trusted by daily commuters across the city
+            </p>
+          </div>
+        </div>
+
+        {/* Scroll indicator */}
+        <div className="scroll-indicator animate-fade-in-up delay-300">
+          <div className="mouse"></div>
+        </div>
+      </div>
+    </section>
+  );
+};
+
+export default HeroSection;
