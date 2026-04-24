@@ -1,9 +1,67 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { supabase } from '../supabaseClient';
 import './AuthPage.css';
 
 const AuthPage = () => {
   const [isRightPanelActive, setIsRightPanelActive] = useState(false);
+  const [loading, setLoading] = useState(false);
+  
+  // Form State
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [fullName, setFullName] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+
+  const handleSocialLogin = async (provider) => {
+    try {
+      setLoading(true);
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: provider,
+        options: {
+          redirectTo: window.location.origin,
+        },
+      });
+      if (error) throw error;
+    } catch (error) {
+      alert(error.error_description || error.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleAuth = async (e, type) => {
+    e.preventDefault();
+    setLoading(true);
+    try {
+      let result;
+      if (type === 'signup') {
+        result = await supabase.auth.signUp({
+          email,
+          password,
+          options: {
+            data: {
+              full_name: fullName,
+            }
+          }
+        });
+        if (result.error) throw result.error;
+        alert('Check your email for the confirmation link!');
+      } else {
+        result = await supabase.auth.signInWithPassword({
+          email,
+          password,
+        });
+        if (result.error) throw result.error;
+        // Navigation will usually happen automatically via Auth state listener, 
+        // or you can manually redirect here.
+      }
+    } catch (error) {
+      alert(error.message);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
     <div className="auth-page-wrapper">
@@ -17,35 +75,121 @@ const AuthPage = () => {
         
         {/* Sign Up Container */}
         <div className="form-container sign-up-container">
-          <form className="auth-form" onSubmit={(e) => e.preventDefault()}>
+          <form className="auth-form" onSubmit={(e) => handleAuth(e, 'signup')}>
             <h1>Create Account</h1>
             <div className="social-container">
-              <a href="#" className="social"><i className="fab fa-facebook-f">f</i></a>
-              <a href="#" className="social"><i className="fab fa-google">G</i></a>
-              <a href="#" className="social"><i className="fab fa-linkedin-in">in</i></a>
+              <button 
+                type="button" 
+                onClick={() => handleSocialLogin('facebook')} 
+                className="social facebook" 
+                disabled={loading}
+                title="Sign up with Facebook"
+              >
+                <i className="fab fa-facebook-f"></i>
+              </button>
+              <button 
+                type="button" 
+                onClick={() => handleSocialLogin('google')} 
+                className="social google" 
+                disabled={loading}
+                title="Sign up with Google"
+              >
+                <i className="fab fa-google"></i>
+              </button>
+              <button type="button" className="social linkedin"><i className="fab fa-linkedin-in"></i></button>
             </div>
             <span>or use your email for registration</span>
-            <input type="text" placeholder="Full Name" required />
-            <input type="email" placeholder="Email Address" required />
-            <input type="password" placeholder="Password" required />
-            <button className="btn btn-gold auth-btn">Sign Up</button>
+            <input 
+              type="text" 
+              placeholder="Full Name" 
+              value={fullName}
+              onChange={(e) => setFullName(e.target.value)}
+              required 
+            />
+            <input 
+              type="email" 
+              placeholder="Email Address" 
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required 
+            />
+            <div className="password-input-wrapper">
+              <input 
+                type={showPassword ? "text" : "password"} 
+                placeholder="Password" 
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required 
+              />
+              <button 
+                type="button" 
+                className="eye-btn" 
+                onClick={() => setShowPassword(!showPassword)}
+                tabIndex="-1"
+              >
+                <i className={`fas ${showPassword ? 'fa-eye-slash' : 'fa-eye'}`}></i>
+              </button>
+            </div>
+            <button className="btn btn-gold auth-btn" disabled={loading}>
+              {loading ? 'Processing...' : 'Sign Up'}
+            </button>
           </form>
         </div>
 
         {/* Sign In Container */}
         <div className="form-container sign-in-container">
-          <form className="auth-form" onSubmit={(e) => e.preventDefault()}>
+          <form className="auth-form" onSubmit={(e) => handleAuth(e, 'signin')}>
             <h1>Sign in</h1>
             <div className="social-container">
-              <a href="#" className="social"><i className="fab fa-facebook-f">f</i></a>
-              <a href="#" className="social"><i className="fab fa-google">G</i></a>
-              <a href="#" className="social"><i className="fab fa-linkedin-in">in</i></a>
+              <button 
+                type="button" 
+                onClick={() => handleSocialLogin('facebook')} 
+                className="social facebook" 
+                disabled={loading}
+                title="Sign in with Facebook"
+              >
+                <i className="fab fa-facebook-f"></i>
+              </button>
+              <button 
+                type="button" 
+                onClick={() => handleSocialLogin('google')} 
+                className="social google" 
+                disabled={loading}
+                title="Sign in with Google"
+              >
+                <i className="fab fa-google"></i>
+              </button>
+              <button type="button" className="social linkedin"><i className="fab fa-linkedin-in"></i></button>
             </div>
             <span>or use your account</span>
-            <input type="email" placeholder="Email Address" required />
-            <input type="password" placeholder="Password" required />
+            <input 
+              type="email" 
+              placeholder="Email Address" 
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required 
+            />
+            <div className="password-input-wrapper">
+              <input 
+                type={showPassword ? "text" : "password"} 
+                placeholder="Password" 
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required 
+              />
+              <button 
+                type="button" 
+                className="eye-btn" 
+                onClick={() => setShowPassword(!showPassword)}
+                tabIndex="-1"
+              >
+                <i className={`fas ${showPassword ? 'fa-eye-slash' : 'fa-eye'}`}></i>
+              </button>
+            </div>
             <a href="#" className="forgot-password">Forgot your password?</a>
-            <button className="btn btn-primary auth-btn">Sign In</button>
+            <button className="btn btn-primary auth-btn" disabled={loading}>
+              {loading ? 'Processing...' : 'Sign In'}
+            </button>
           </form>
         </div>
 
@@ -81,5 +225,6 @@ const AuthPage = () => {
     </div>
   );
 };
+
 
 export default AuthPage;
