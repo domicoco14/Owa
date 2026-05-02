@@ -44,7 +44,9 @@ const Dashboard = () => {
   return (
     <div className="dashboard-wrapper">
       <nav className="dashboard-nav">
-        <div className="logo">ShareRide</div>
+        <div className="logo" style={{ display: 'flex', alignItems: 'center' }}>
+          <img src="/Shride_logo.jpeg" alt="Shride Logo" style={{ height: '54px', width: 'auto', borderRadius: '8px' }} />
+        </div>
         <div className="nav-right">
           <span>Welcome, {profile?.full_name || user?.email}</span>
           <button onClick={handleLogout} className="logout-btn">Logout</button>

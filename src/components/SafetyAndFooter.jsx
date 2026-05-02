@@ -1,4 +1,5 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
 import './SafetyAndFooter.css';
 
 const SafetyAndFooter = () => {
@@ -53,18 +54,18 @@ const SafetyAndFooter = () => {
           <div className="footer-cta-content animate-fade-in-up">
             <h2>START SHARING RIDES TODAY</h2>
             <p>Join Shride and make your daily commute easier, cheaper, and better.</p>
-            <button className="btn btn-gold btn-large">GET STARTED</button>
+            <Link to="/auth?mode=signup" className="btn btn-gold btn-large">GET STARTED</Link>
           </div>
         </div>
       </section>
 
       {/* Actual Footer */}
-      <footer className="main-footer">
+      <footer id="about" className="main-footer">
         <div className="container footer-top-grid">
           
           <div className="footer-brand-col">
-            <div className="footer-logo">
-              <div className="logo-box">S</div>
+            <div className="footer-logo" style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+              <img src="/Shride_logo.jpeg" alt="Shride Logo" style={{ height: '40px', width: 'auto', borderRadius: '6px' }} />
               <h2>Shride</h2>
             </div>
             <p className="footer-desc">

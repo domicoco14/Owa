@@ -1,11 +1,20 @@
-import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
+import React, { useState, useEffect } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { supabase } from '../supabaseClient';
 import './AuthPage.css';
 
 const AuthPage = () => {
-  const [isRightPanelActive, setIsRightPanelActive] = useState(false);
+  const [searchParams] = useSearchParams();
+  const [isRightPanelActive, setIsRightPanelActive] = useState(searchParams.get('mode') === 'signup');
   const [loading, setLoading] = useState(false);
+  
+  useEffect(() => {
+    if (searchParams.get('mode') === 'signup') {
+      setIsRightPanelActive(true);
+    } else {
+      setIsRightPanelActive(false);
+    }
+  }, [searchParams]);
   
   // Form State
   const [email, setEmail] = useState('');
