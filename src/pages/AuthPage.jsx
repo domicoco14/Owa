@@ -1,10 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams, useNavigate } from 'react-router-dom';
 import { supabase } from '../supabaseClient';
 import './AuthPage.css';
 
 const AuthPage = () => {
   const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
   const [isRightPanelActive, setIsRightPanelActive] = useState(searchParams.get('mode') === 'signup');
   const [loading, setLoading] = useState(false);
   
@@ -22,6 +23,15 @@ const AuthPage = () => {
   const [fullName, setFullName] = useState('');
   const [showPassword, setShowPassword] = useState(false);
 
+  // If a user happens to already be logged in, redirect them
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      if (session) {
+        navigate('/dashboard');
+      }
+    });
+  }, [navigate]);
+
   const handleSocialLogin = async (provider) => {
     try {
       setLoading(true);
@@ -34,7 +44,6 @@ const AuthPage = () => {
       if (error) throw error;
     } catch (error) {
       alert(error.error_description || error.message);
-    } finally {
       setLoading(false);
     }
   };
@@ -62,12 +71,10 @@ const AuthPage = () => {
           password,
         });
         if (result.error) throw result.error;
-        // Navigation will usually happen automatically via Auth state listener, 
-        // or you can manually redirect here.
+        navigate('/dashboard');
       }
     } catch (error) {
       alert(error.message);
-    } finally {
       setLoading(false);
     }
   };
