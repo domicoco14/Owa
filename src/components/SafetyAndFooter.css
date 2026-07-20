@@ -266,6 +266,15 @@
     grid-template-columns: 1fr;
     gap: 60px;
   }
+  .safety-top-row {
+    flex-direction: column;
+    text-align: center;
+    gap: 40px;
+  }
+  .commuter-img {
+    max-width: 100%;
+    height: auto;
+  }
   .footer-cta-content h2 {
     font-size: 2.5rem;
   }
