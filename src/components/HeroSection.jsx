@@ -13,16 +13,16 @@ const HeroSection = () => {
         
         {/* Navigation */}
         <nav className="hero-nav animate-fade-in-up">
-          <div className="logo text-white" style={{ display: 'flex', alignItems: 'center', marginLeft: '-10px' }}>
+          <div className="logo text-white">
             <img src="/Shride_logo.jpeg" alt="Shride Logo" style={{ height: '54px', width: 'auto', borderRadius: '8px' }} />
           </div>
-          <div className="nav-links" style={{ display: 'flex', gap: '50px', position: 'absolute', left: '50%', transform: 'translateX(-50%)' }}>
+          <div className="nav-links">
             <a href="#how-it-works">How it Works</a>
             <a href="#features">Features</a>
             <a href="#safety">Safety</a>
             <a href="#about">About</a>
           </div>
-          <div className="nav-actions" style={{ display: 'flex', gap: '24px', alignItems: 'center' }}>
+          <div className="nav-actions">
             <Link to="/auth" className="btn btn-outline-light">Log in</Link>
             <Link to="/auth?mode=signup" className="btn btn-gold">Sign Up</Link>
           </div>

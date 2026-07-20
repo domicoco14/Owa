@@ -71,6 +71,7 @@
 .nav-actions {
   display: flex;
   align-items: center;
+  gap: 24px;
 }
 
 /* Nav refinements for dark background */
@@ -198,8 +199,21 @@
   .nav-links {
     display: none; /* Hide standard text links on mobile to save space */
   }
+  .nav-actions {
+    gap: 15px;
+  }
   .hero-subtitle {
     font-size: 1rem;
     padding: 0 20px;
+  }
+  .hero-cta {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+    align-items: center;
+  }
+  .hero-cta .btn {
+    width: 100%;
+    margin-left: 0 !important;
   }
 }
