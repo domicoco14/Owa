@@ -4,14 +4,14 @@
   /* Default to Light Mode */
   --bg-primary: #f8fafc;
   --bg-secondary: #ffffff;
-  --bg-sidebar: #0a2540;
-  --sidebar-text: #ffffff;
-  --sidebar-text-muted: #94a3b8;
-  --sidebar-hover: rgba(255, 255, 255, 0.1);
-  --sidebar-active: rgba(212, 175, 55, 0.15);
-  --sidebar-active-border: #d4af37;
+  --bg-sidebar: #ffffff; /* Sleek light sidebar */
+  --sidebar-text: #0f172a;
+  --sidebar-text-muted: #64748b;
+  --sidebar-hover: #f1f5f9;
+  --sidebar-active: #eff6ff;
+  --sidebar-active-border: #2563eb; /* Primary Blue */
   
-  --text-primary: #0a2540;
+  --text-primary: #0f172a;
   --text-secondary: #64748b;
   
   --card-bg: #ffffff;
@@ -19,42 +19,42 @@
   --card-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
   --card-hover-shadow: 0 10px 25px rgba(0,0,0,0.08);
   
-  --accent-gold: #d4af37;
+  --accent-gold: #2563eb; /* Replaced gold with blue */
   --accent-blue: #3b82f6;
   --accent-green: #10b981;
   
   --input-bg: #ffffff;
   --input-border: #cbd5e1;
-  --input-text: #0a2540;
+  --input-text: #0f172a;
   
   --divider: #e2e8f0;
 }
 
 [data-theme='dark'] {
-  --bg-primary: #050b14;
-  --bg-secondary: #0a1322;
-  --bg-sidebar: #050b14;
-  --sidebar-text: #e2e8f0;
-  --sidebar-text-muted: #64748b;
+  --bg-primary: #0f172a; /* Sleek slate dark */
+  --bg-secondary: #1e293b;
+  --bg-sidebar: #0f172a;
+  --sidebar-text: #f8fafc;
+  --sidebar-text-muted: #94a3b8;
   --sidebar-hover: rgba(255, 255, 255, 0.05);
-  --sidebar-active: rgba(212, 175, 55, 0.1);
-  --sidebar-active-border: #d4af37;
+  --sidebar-active: rgba(37, 99, 235, 0.15); /* Blue tinted background */
+  --sidebar-active-border: #3b82f6; /* Bright Blue */
   
-  --text-primary: #ffffff;
+  --text-primary: #f8fafc;
   --text-secondary: #94a3b8;
   
-  --card-bg: rgba(255, 255, 255, 0.03);
+  --card-bg: #1e293b;
   --card-border: rgba(255, 255, 255, 0.05);
   --card-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
   --card-hover-shadow: 0 20px 40px rgba(0,0,0,0.6);
   
-  --accent-gold: #d4af37;
+  --accent-gold: #3b82f6; /* Replaced gold with blue */
   --accent-blue: #60a5fa;
   --accent-green: #34d399;
   
   --input-bg: rgba(255, 255, 255, 0.05);
   --input-border: rgba(255, 255, 255, 0.1);
-  --input-text: #ffffff;
+  --input-text: #f8fafc;
   
   --divider: rgba(255, 255, 255, 0.1);
 }

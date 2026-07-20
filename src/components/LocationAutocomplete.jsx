@@ -75,7 +75,7 @@ const LocationAutocomplete = ({ placeholder, value, onChange, icon }) => {
               <i className="fas fa-map-marker-alt"></i>
               <div className="suggestion-text">
                 <span className="main-text">{s.name || s.display_name.split(',')[0]}</span>
-                <span className="sub-text">{s.display_name}</span>
+                <span className="sub-text">{s.description || s.display_name}</span>
               </div>
             </li>
           ))}

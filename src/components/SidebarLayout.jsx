@@ -35,8 +35,7 @@ const SidebarLayout = () => {
       <aside className="sidebar">
         <div className="sidebar-header">
           <div className="logo-container">
-            <span className="logo-icon">S</span>
-            <span className="logo-text">Shride</span>
+            <img src="/Shride_logo.jpeg" alt="Shride" style={{ height: '40px', objectFit: 'contain' }} />
           </div>
         </div>
 
@@ -115,6 +114,26 @@ const SidebarLayout = () => {
           <Outlet />
         </div>
       </main>
+
+      {/* Mobile Bottom Navigation */}
+      <nav className="mobile-bottom-nav">
+        <NavLink to="/dashboard" className={({ isActive }) => isActive ? 'mobile-nav-item active' : 'mobile-nav-item'}>
+          <i className="fas fa-th-large"></i>
+          <span>Home</span>
+        </NavLink>
+        <NavLink to="/planner" className={({ isActive }) => isActive ? 'mobile-nav-item active' : 'mobile-nav-item'}>
+          <i className="far fa-calendar-alt"></i>
+          <span>Planner</span>
+        </NavLink>
+        <NavLink to="/history" className={({ isActive }) => isActive ? 'mobile-nav-item active' : 'mobile-nav-item'}>
+          <i className="fas fa-history"></i>
+          <span>History</span>
+        </NavLink>
+        <NavLink to="/profile" className={({ isActive }) => isActive ? 'mobile-nav-item active' : 'mobile-nav-item'}>
+          <i className="fas fa-user"></i>
+          <span>Profile</span>
+        </NavLink>
+      </nav>
     </div>
   );
 };

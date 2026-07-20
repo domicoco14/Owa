@@ -79,4 +79,10 @@
   .form-row {
     flex-direction: column;
   }
+  .offer-ride-content {
+    margin: 20px auto;
+  }
+  .offer-card {
+    padding: 20px;
+  }
 }

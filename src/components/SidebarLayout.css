@@ -267,14 +267,67 @@
   }
 }
 
-@media (max-width: 600px) {
+.mobile-bottom-nav {
+  display: none;
+}
+
+@media (max-width: 768px) {
   .sidebar {
-    display: none; /* Mobile menu needed later */
+    display: none;
   }
   .main-content {
     margin-left: 0;
+    padding-bottom: 70px; /* Space for bottom nav */
+  }
+  .top-header {
+    padding: 0 20px;
   }
   .page-content {
-    padding: 20px;
+    padding: 16px;
+  }
+  .user-details {
+    display: none;
+  }
+  
+  /* Show and style the bottom navigation */
+  .mobile-bottom-nav {
+    display: flex;
+    justify-content: space-around;
+    align-items: center;
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 70px;
+    background-color: var(--bg-sidebar);
+    border-top: 1px solid var(--card-border);
+    z-index: 1000;
+    padding-bottom: env(safe-area-inset-bottom, 10px); /* For iPhones */
+  }
+  
+  .mobile-nav-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
+    color: var(--sidebar-text-muted);
+    font-size: 0.75rem;
+    font-weight: 500;
+    gap: 4px;
+    flex: 1;
+    transition: all 0.2s ease;
+  }
+  
+  .mobile-nav-item i {
+    font-size: 1.2rem;
+  }
+  
+  .mobile-nav-item.active {
+    color: var(--sidebar-active-border);
+  }
+  
+  .mobile-nav-item:hover {
+    color: var(--sidebar-text);
   }
 }

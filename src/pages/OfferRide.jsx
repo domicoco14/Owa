@@ -51,7 +51,7 @@ const OfferRide = () => {
   return (
     <div className="offer-ride-wrapper">
       <nav className="dashboard-nav">
-        <Link to="/dashboard" className="logo" style={{ textDecoration: 'none' }}>ShareRide</Link>
+        <img src="/Shride_logo.jpeg" alt="Shride Logo" style={{ height: '30px' }} />
         <div className="nav-right">
           <Link to="/dashboard" className="back-btn-simple">Cancel</Link>
         </div>
