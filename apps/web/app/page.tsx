@@ -122,14 +122,7 @@ export default function Page() {
             variants={containerVariants}
             className="relative z-10 text-center lg:text-left flex flex-col items-center lg:items-start"
           >
-            <motion.div variants={itemVariants} className="inline-flex items-center gap-2 px-4 py-2 md:px-5 md:py-2.5 rounded-full bg-white/60 backdrop-blur-md border border-white/80 text-blue-700 mb-6 md:mb-8 font-semibold shadow-[0_4px_20px_rgba(0,0,0,0.04)]">
-              <span className="relative flex h-2 w-2 md:h-2.5 md:w-2.5">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-500 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2 w-2 md:h-2.5 md:w-2.5 bg-blue-600"></span>
-              </span>
-              <span className="text-xs md:text-sm tracking-wide">Smart carpooling reimagined</span>
-            </motion.div>
-
+            {/* Removed badge per request */}
             <motion.h1 variants={itemVariants} className="text-[2.75rem] sm:text-5xl md:text-6xl lg:text-[5rem] font-black leading-[1.1] md:leading-[1.05] mb-4 md:mb-6 tracking-tighter text-slate-900 drop-shadow-sm">
               The smart way <br className="hidden sm:block" />
               <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 via-indigo-500 to-blue-400">
