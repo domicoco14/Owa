@@ -1,11 +1,13 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import Image from "next/image";
-import { motion, useScroll, useTransform } from "framer-motion";
-import { Shield, Clock, Wallet, MapPin, ChevronRight, CheckCircle2, UserCheck, CreditCard, ArrowRight, Menu } from "lucide-react";
+import Link from "next/link";
+import { motion, useScroll, useTransform, AnimatePresence } from "framer-motion";
+import { Shield, Clock, Wallet, MapPin, ChevronRight, CheckCircle2, UserCheck, CreditCard, ArrowRight, Menu, X } from "lucide-react";
 
 export default function Page() {
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const { scrollYProgress } = useScroll();
   const y1 = useTransform(scrollYProgress, [0, 1], [0, 200]);
   const y2 = useTransform(scrollYProgress, [0, 1], [0, -100]);
@@ -63,23 +65,50 @@ export default function Page() {
               <a href="#" className="text-slate-600 hover:text-blue-600 font-semibold transition-colors">Safety</a>
             </div>
             
-            <button className="hidden sm:block px-5 py-2 md:py-2.5 rounded-full text-xs md:text-sm font-bold text-slate-800 bg-white/60 border border-white/80 hover:bg-white backdrop-blur-md shadow-sm transition-all hover:shadow-md">
+            <Link href="/auth" className="hidden sm:block px-5 py-2 md:py-2.5 rounded-full text-xs md:text-sm font-bold text-slate-800 bg-white/60 border border-white/80 hover:bg-white backdrop-blur-md shadow-sm transition-all hover:shadow-md">
               Log in
-            </button>
-            <motion.button 
-              whileHover={{ scale: 1.05 }}
-              whileTap={{ scale: 0.95 }}
-              className="px-5 py-2 md:px-6 md:py-2.5 rounded-full text-xs md:text-sm font-bold bg-gradient-to-r from-blue-600 to-indigo-600 text-white hover:shadow-[0_10px_25px_rgba(37,99,235,0.4)] transition-all"
-            >
-              Get Started
-            </motion.button>
+            </Link>
+            <Link href="/auth?mode=signup" className="hidden sm:block">
+              <motion.button 
+                whileHover={{ scale: 1.05 }}
+                whileTap={{ scale: 0.95 }}
+                className="px-5 py-2 md:px-6 md:py-2.5 rounded-full text-xs md:text-sm font-bold bg-gradient-to-r from-blue-600 to-indigo-600 text-white hover:shadow-[0_10px_25px_rgba(37,99,235,0.4)] transition-all"
+              >
+                Get Started
+              </motion.button>
+            </Link>
             
             {/* Mobile Menu Icon */}
-            <button className="lg:hidden p-2 text-slate-700 bg-white/50 rounded-full backdrop-blur-md">
-              <Menu size={20} />
+            <button 
+              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+              className="sm:hidden p-2 text-slate-700 bg-white/50 rounded-full backdrop-blur-md z-50"
+            >
+              {mobileMenuOpen ? <X size={20} /> : <Menu size={20} />}
             </button>
           </motion.div>
         </div>
+
+        {/* Mobile Dropdown Menu */}
+        <AnimatePresence>
+          {mobileMenuOpen && (
+            <motion.div 
+              initial={{ opacity: 0, y: -20 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -20 }}
+              className="absolute top-16 left-0 w-full bg-white/95 backdrop-blur-xl border-b border-slate-200 shadow-xl p-6 sm:hidden flex flex-col gap-4"
+            >
+              <a href="#" className="text-slate-600 font-semibold py-2">Our Services</a>
+              <a href="#" className="text-slate-600 font-semibold py-2 mb-4 border-b border-slate-100">Safety</a>
+              
+              <Link href="/auth" className="w-full text-center px-5 py-3 rounded-xl text-sm font-bold text-slate-800 bg-slate-100 border border-slate-200">
+                Log in
+              </Link>
+              <Link href="/auth?mode=signup" className="w-full text-center px-5 py-3 rounded-xl text-sm font-bold bg-gradient-to-r from-blue-600 to-indigo-600 text-white">
+                Get Started
+              </Link>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </nav>
 
       {/* Hero Section */}

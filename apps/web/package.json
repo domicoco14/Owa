@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@repo/ui": "*",
+    "@supabase/supabase-js": "^2.110.8",
     "framer-motion": "^12.42.2",
     "geist": "^1.7.1",
     "lucide-react": "^1.25.0",
