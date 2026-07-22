@@ -127,7 +127,7 @@ export default function Page() {
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-500 opacity-75"></span>
                 <span className="relative inline-flex rounded-full h-2 w-2 md:h-2.5 md:w-2.5 bg-blue-600"></span>
               </span>
-              <span className="text-xs md:text-sm tracking-wide">Corporate carpooling reimagined</span>
+              <span className="text-xs md:text-sm tracking-wide">Smart carpooling reimagined</span>
             </motion.div>
 
             <motion.h1 variants={itemVariants} className="text-[2.75rem] sm:text-5xl md:text-6xl lg:text-[5rem] font-black leading-[1.1] md:leading-[1.05] mb-4 md:mb-6 tracking-tighter text-slate-900 drop-shadow-sm">
@@ -138,7 +138,7 @@ export default function Page() {
             </motion.h1>
             
             <motion.p variants={itemVariants} className="text-base sm:text-lg md:text-xl text-slate-600 mb-8 md:mb-10 max-w-lg leading-relaxed font-medium">
-              Experience the executive standard of ride-sharing. Book premium rides, split costs seamlessly via your in-app wallet, and travel with verified professionals.
+              Experience the new standard of ride-sharing. Book comfortable rides, split costs seamlessly via your in-app wallet, and travel with verified peers.
             </motion.p>
 
             <motion.div variants={itemVariants} className="flex flex-col sm:flex-row gap-4 w-full sm:w-auto">
@@ -239,7 +239,7 @@ export default function Page() {
             
             {[
               { step: 1, title: "Enter Destination", desc: "Type your work or home address. Our algorithm finds the best routes instantly.", icon: MapPin },
-              { step: 2, title: "Match with Peers", desc: "Get paired with verified corporate professionals traveling your exact route.", icon: UserCheck },
+              { step: 2, title: "Match with Peers", desc: "Get paired with verified professionals and students traveling your exact route.", icon: UserCheck },
               { step: 3, title: "Split via Wallet", desc: "Fares are automatically calculated and deducted from your Shride wallet.", icon: Wallet }
             ].map((item, i) => (
               <motion.div 
@@ -277,15 +277,15 @@ export default function Page() {
               variants={containerVariants}
               className="text-center lg:text-left"
             >
-              <motion.h2 variants={itemVariants} className="text-indigo-600 font-black tracking-widest uppercase text-xs mb-3 md:mb-4">Enterprise Grade</motion.h2>
+              <motion.h2 variants={itemVariants} className="text-indigo-600 font-black tracking-widest uppercase text-xs mb-3 md:mb-4">Trust & Verification</motion.h2>
               <motion.h3 variants={itemVariants} className="text-3xl sm:text-4xl md:text-5xl font-black text-slate-900 mb-4 md:mb-6 tracking-tighter leading-tight">Your safety is our absolute priority</motion.h3>
               <motion.p variants={itemVariants} className="text-base md:text-xl text-slate-600 mb-8 md:mb-10 font-medium leading-relaxed">
-                Unlike public transport, Shride is a closed network. Every single user is verified via their corporate email and valid ID before they can offer or book a ride.
+                Unlike public transport, Shride is a trusted network. Every single user is verified via their email and valid ID before they can offer or book a ride.
               </motion.p>
 
               <div className="space-y-6 md:space-y-8 text-left">
                 {[
-                  { title: "Corporate Verification", desc: "Work email and official ID verification required for all accounts." },
+                  { title: "Identity Verification", desc: "Email and official ID verification required for all accounts." },
                   { title: "In-App Wallet System", desc: "100% cashless transactions. Load your wallet and fares split automatically." },
                   { title: "Live GPS Tracking", desc: "Share your live trip status with friends and family instantly." }
                 ].map((feature, i) => (
@@ -346,7 +346,7 @@ export default function Page() {
                 <Image src="/Shride_logo.jpeg" alt="Shride Logo" fill className="object-contain mix-blend-multiply" />
               </div>
             </div>
-            <p className="max-w-md mb-6 md:mb-8 font-medium text-sm md:text-lg leading-relaxed">The premier corporate carpooling network. Connecting professionals for safer, smarter, and cheaper commutes.</p>
+            <p className="max-w-md mb-6 md:mb-8 font-medium text-sm md:text-lg leading-relaxed">The premier ride-sharing network. Connecting commuters for safer, smarter, and cheaper travels.</p>
             <p className="text-xs md:text-sm font-semibold">© 2026 Shride Technologies. All rights reserved.</p>
           </div>
           
