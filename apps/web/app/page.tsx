@@ -3,8 +3,8 @@
 import React, { useState, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { motion, useScroll, useTransform, AnimatePresence, useAnimation } from "framer-motion";
-import { Shield, Clock, Wallet, MapPin, ChevronRight, CheckCircle2, UserCheck, CreditCard, ArrowRight, Menu, X, Star } from "lucide-react";
+import { motion, useScroll, useTransform, AnimatePresence } from "framer-motion";
+import { Shield, Clock, Wallet, MapPin, ChevronRight, CheckCircle2, UserCheck, CreditCard, ArrowRight, Menu, X, Star, Car, Users, SplitSquareHorizontal, CalendarDays, Briefcase, GraduationCap } from "lucide-react";
 
 // --- Custom Counter Hook for the Wallet ---
 const useCounter = (end: number, duration: number = 2) => {
@@ -14,7 +14,6 @@ const useCounter = (end: number, duration: number = 2) => {
     const animate = (time: number) => {
       if (!startTime) startTime = time;
       const progress = Math.min((time - startTime) / (duration * 1000), 1);
-      // easeOutExpo
       const ease = progress === 1 ? 1 : 1 - Math.pow(2, -10 * progress);
       setCount(Math.floor(ease * end));
       if (progress < 1) requestAnimationFrame(animate);
@@ -45,10 +44,17 @@ const staggerContainer = {
 
 export default function Page() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState(0);
   const { scrollYProgress } = useScroll();
   const y1 = useTransform(scrollYProgress, [0, 1], [0, 300]);
   const y2 = useTransform(scrollYProgress, [0, 1], [0, -200]);
-  const opacityFade = useTransform(scrollYProgress, [0, 0.2], [1, 0]);
+
+  const ecosystemTabs = [
+    { id: 0, title: "Instant Ride", icon: Car, desc: "Need to move now? Book a reliable ride in seconds. Your standard, on-demand ride-hailing experience." },
+    { id: 1, title: "Smart Carpool", icon: Users, desc: "Commuting? Find verified peers traveling your exact route and split the cost of the trip." },
+    { id: 2, title: "Ride Split", icon: SplitSquareHorizontal, desc: "Already booked a ride? Match with someone mid-trip heading the same way and cut your fare in half." },
+    { id: 3, title: "Scheduled Shuttle", icon: CalendarDays, desc: "Daily commute? Subscribe to verified shuttles and secure your seat for a stress-free week." },
+  ];
 
   return (
     <div className="min-h-screen bg-[#FDFDFD] text-slate-900 font-sans selection:bg-blue-200 overflow-hidden relative">
@@ -75,9 +81,9 @@ export default function Page() {
             </Link>
             
             <div className="hidden lg:flex items-center gap-8">
-              <a href="#" className="text-sm font-semibold text-slate-600 hover:text-slate-900 transition-colors">Products</a>
-              <a href="#" className="text-sm font-semibold text-slate-600 hover:text-slate-900 transition-colors">Safety</a>
-              <a href="#" className="text-sm font-semibold text-slate-600 hover:text-slate-900 transition-colors">Company</a>
+              <a href="#ecosystem" className="text-sm font-semibold text-slate-600 hover:text-slate-900 transition-colors">Ecosystem</a>
+              <a href="#drivers" className="text-sm font-semibold text-slate-600 hover:text-slate-900 transition-colors">Drivers</a>
+              <a href="#safety" className="text-sm font-semibold text-slate-600 hover:text-slate-900 transition-colors">Safety</a>
             </div>
             
             <div className="hidden sm:flex items-center gap-3">
@@ -115,8 +121,9 @@ export default function Page() {
               transition={{ duration: 0.2 }}
               className="absolute top-24 left-4 right-4 bg-white/95 backdrop-blur-3xl border border-white/50 shadow-2xl rounded-3xl p-6 sm:hidden flex flex-col gap-4 origin-top z-40"
             >
-              <a href="#" className="text-slate-900 font-semibold py-2">Products</a>
-              <a href="#" className="text-slate-900 font-semibold py-2">Safety</a>
+              <a href="#ecosystem" onClick={() => setMobileMenuOpen(false)} className="text-slate-900 font-semibold py-2">Ecosystem</a>
+              <a href="#drivers" onClick={() => setMobileMenuOpen(false)} className="text-slate-900 font-semibold py-2">Drivers</a>
+              <a href="#safety" onClick={() => setMobileMenuOpen(false)} className="text-slate-900 font-semibold py-2">Safety</a>
               <div className="h-[1px] bg-slate-100 my-2" />
               <Link href="/auth" className="w-full text-center px-5 py-3 rounded-xl text-sm font-semibold text-slate-900 bg-slate-50 hover:bg-slate-100 transition-colors">
                 Log in
@@ -141,34 +148,38 @@ export default function Page() {
             className="flex flex-col items-center lg:items-start text-center lg:text-left"
           >
             <motion.h1 variants={fadeUp} className="text-5xl sm:text-6xl md:text-7xl lg:text-[5.5rem] font-black leading-[1.05] tracking-tighter text-slate-900 mb-6">
-              The smart way <br className="hidden lg:block" />
+              One app. <br className="hidden lg:block" />
               <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-indigo-500 pb-2">
-                to commute.
+                Every way to move.
               </span>
             </motion.h1>
             
             <motion.p variants={fadeUp} className="text-lg sm:text-xl text-slate-500 mb-10 max-w-lg leading-relaxed font-medium">
-              Experience the new standard of ride-sharing. Book comfortable rides, split costs seamlessly via your in-app wallet, and travel with verified peers.
+              Shride is the all-in-one mobility platform. Book instant rides, split fares with commuters, or subscribe to scheduled shuttles. Save money, travel safely.
             </motion.p>
 
             <motion.div variants={fadeUp} className="flex flex-col sm:flex-row gap-4 w-full sm:w-auto">
-              <motion.button 
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.98 }}
-                className="group relative flex items-center justify-center gap-3 px-8 py-4 rounded-full bg-slate-900 text-white font-semibold text-lg overflow-hidden shadow-[0_8px_30px_rgba(15,23,42,0.2)] hover:shadow-[0_12px_40px_rgba(15,23,42,0.3)] transition-shadow w-full sm:w-auto"
-              >
-                <div className="absolute inset-0 bg-gradient-to-r from-blue-600 to-indigo-600 opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
-                <span className="relative z-10">Book a Ride</span>
-                <ChevronRight className="relative z-10 w-5 h-5 group-hover:translate-x-1 transition-transform" />
-              </motion.button>
+              <Link href="/auth?mode=signup" className="w-full sm:w-auto">
+                <motion.button 
+                  whileHover={{ scale: 1.02 }}
+                  whileTap={{ scale: 0.98 }}
+                  className="group relative flex w-full items-center justify-center gap-3 px-8 py-4 rounded-full bg-slate-900 text-white font-semibold text-lg overflow-hidden shadow-[0_8px_30px_rgba(15,23,42,0.2)] hover:shadow-[0_12px_40px_rgba(15,23,42,0.3)] transition-shadow"
+                >
+                  <div className="absolute inset-0 bg-gradient-to-r from-blue-600 to-indigo-600 opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
+                  <span className="relative z-10">Ride with Shride</span>
+                  <ChevronRight className="relative z-10 w-5 h-5 group-hover:translate-x-1 transition-transform" />
+                </motion.button>
+              </Link>
               
-              <motion.button 
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.98 }}
-                className="px-8 py-4 rounded-full bg-white/50 backdrop-blur-sm border border-slate-200 text-slate-900 font-semibold text-lg hover:bg-white hover:shadow-sm transition-all w-full sm:w-auto"
-              >
-                Offer a Ride
-              </motion.button>
+              <Link href="/auth?mode=signup" className="w-full sm:w-auto">
+                <motion.button 
+                  whileHover={{ scale: 1.02 }}
+                  whileTap={{ scale: 0.98 }}
+                  className="w-full px-8 py-4 rounded-full bg-white/50 backdrop-blur-sm border border-slate-200 text-slate-900 font-semibold text-lg hover:bg-white hover:shadow-sm transition-all"
+                >
+                  Drive & Earn
+                </motion.button>
+              </Link>
             </motion.div>
           </motion.div>
 
@@ -200,12 +211,12 @@ export default function Page() {
                  className="absolute -bottom-6 -left-6 sm:-bottom-10 sm:-left-10 p-4 sm:p-5 rounded-3xl bg-white/90 backdrop-blur-xl border border-white/60 shadow-[0_20px_40px_-10px_rgba(0,0,0,0.12)] flex items-center gap-4 z-20 w-64"
                >
                  <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center text-white shadow-inner">
-                   <UserCheck className="w-6 h-6" />
+                   <SplitSquareHorizontal className="w-6 h-6" />
                  </div>
                  <div>
-                   <p className="text-slate-900 font-bold text-sm">Matched Peer</p>
+                   <p className="text-slate-900 font-bold text-sm">Ride Split Matched</p>
                    <div className="flex items-center gap-1 text-slate-500 text-xs font-medium mt-0.5">
-                     <span>Sarah</span> <span className="text-yellow-500 flex items-center"><Star className="w-3 h-3 fill-current" /> 4.9</span>
+                     <span>Fare reduced by 50%</span>
                    </div>
                  </div>
                </motion.div>
@@ -216,54 +227,109 @@ export default function Page() {
                  transition={{ duration: 7, repeat: Infinity, ease: "easeInOut", delay: 1 }}
                  className="hidden sm:flex absolute top-12 -right-8 p-4 rounded-2xl bg-white/90 backdrop-blur-xl border border-white/60 shadow-[0_20px_40px_-10px_rgba(0,0,0,0.12)] flex-col gap-1 z-20"
                >
-                 <p className="text-slate-500 text-[10px] font-bold uppercase tracking-widest">Fare Split</p>
-                 <p className="text-slate-900 font-black text-xl">₦1,200</p>
+                 <p className="text-slate-500 text-[10px] font-bold uppercase tracking-widest">New Fare</p>
+                 <p className="text-slate-900 font-black text-xl">₦2,000</p>
                </motion.div>
             </motion.div>
           </motion.div>
         </div>
       </main>
 
-      {/* --- High-Fidelity Feature Cards --- */}
-      <section className="py-24 md:py-32 relative z-10">
+      {/* --- Choose How You Move (4-in-1 Ecosystem) --- */}
+      <section id="ecosystem" className="py-24 md:py-32 relative z-10 bg-slate-50">
         <div className="max-w-7xl mx-auto px-4 md:px-6">
           <motion.div 
             initial="hidden" whileInView="visible" viewport={{ once: true, margin: "-100px" }} variants={staggerContainer}
             className="text-center max-w-2xl mx-auto mb-16 md:mb-24"
           >
-            <motion.h2 variants={fadeUp} className="text-blue-600 font-bold tracking-widest uppercase text-xs mb-4">Simple Process</motion.h2>
-            <motion.h3 variants={fadeUp} className="text-4xl md:text-5xl font-black text-slate-900 tracking-tighter mb-6">Commuting, elevated.</motion.h3>
-            <motion.p variants={fadeUp} className="text-lg text-slate-500 font-medium">Three elegant steps to start sharing rides and saving money on your daily commute.</motion.p>
+            <motion.h2 variants={fadeUp} className="text-blue-600 font-bold tracking-widest uppercase text-xs mb-4">4-in-1 Ecosystem</motion.h2>
+            <motion.h3 variants={fadeUp} className="text-4xl md:text-5xl font-black text-slate-900 tracking-tighter mb-6">Choose how you move.</motion.h3>
+            <motion.p variants={fadeUp} className="text-lg text-slate-500 font-medium">Why download four different apps when Shride gives you the power to choose exactly how you travel, every single day.</motion.p>
           </motion.div>
 
-          <div className="grid md:grid-cols-3 gap-8 relative">
-            <div className="hidden md:block absolute top-12 left-[10%] right-[10%] h-[1px] bg-gradient-to-r from-transparent via-slate-200 to-transparent z-0" />
-            
-            {[
-              { step: 1, title: "Enter Destination", desc: "Type your work or home address. Our algorithm finds the best routes instantly.", icon: MapPin },
-              { step: 2, title: "Match with Peers", desc: "Get paired with verified professionals and students traveling your exact route.", icon: UserCheck },
-              { step: 3, title: "Split via Wallet", desc: "Fares are automatically calculated and deducted from your Shride wallet.", icon: Wallet }
-            ].map((item, i) => (
+          {/* Interactive Ecosystem Grid */}
+          <div className="grid md:grid-cols-2 gap-6 lg:gap-8 max-w-5xl mx-auto">
+            {ecosystemTabs.map((tab, i) => (
               <motion.div 
-                key={i}
+                key={tab.id}
                 initial="hidden" whileInView="visible" viewport={{ once: true, margin: "-50px" }}
-                variants={{ hidden: { opacity: 0, y: 40 }, visible: { opacity: 1, y: 0, transition: { duration: 0.8, delay: i * 0.2, ease: [0.16, 1, 0.3, 1] } } }}
-                className="group relative z-10 bg-white p-8 md:p-10 rounded-[2rem] border border-slate-100 shadow-[0_8px_30px_rgba(0,0,0,0.02)] hover:shadow-[0_20px_50px_rgba(0,0,0,0.06)] hover:-translate-y-1 transition-all duration-500"
+                variants={{ hidden: { opacity: 0, y: 30 }, visible: { opacity: 1, y: 0, transition: { duration: 0.8, delay: i * 0.15, ease: [0.16, 1, 0.3, 1] } } }}
+                className="group relative bg-white p-8 md:p-10 rounded-[2rem] border border-slate-200 shadow-sm hover:shadow-[0_20px_50px_rgba(0,0,0,0.06)] hover:-translate-y-1 transition-all duration-500"
               >
-                <div className="absolute inset-0 bg-gradient-to-b from-blue-50/50 to-transparent opacity-0 group-hover:opacity-100 transition-opacity rounded-[2rem]" />
-                <div className="relative w-16 h-16 rounded-2xl bg-slate-50 border border-slate-100 flex items-center justify-center text-slate-700 mb-8 group-hover:scale-110 group-hover:bg-blue-600 group-hover:text-white group-hover:border-blue-600 transition-all duration-500">
-                  <item.icon className="w-7 h-7" strokeWidth={2} />
+                <div className="absolute inset-0 bg-gradient-to-br from-blue-50/50 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500 rounded-[2rem]" />
+                <div className="relative z-10 flex items-start gap-6">
+                  <div className="w-14 h-14 shrink-0 rounded-2xl bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-700 group-hover:bg-blue-600 group-hover:text-white group-hover:border-blue-600 group-hover:scale-110 transition-all duration-500">
+                    <tab.icon className="w-6 h-6" strokeWidth={2} />
+                  </div>
+                  <div>
+                    <h4 className="text-xl font-bold text-slate-900 mb-2">{tab.title}</h4>
+                    <p className="text-slate-500 font-medium leading-relaxed">{tab.desc}</p>
+                  </div>
                 </div>
-                <h4 className="relative text-xl font-bold text-slate-900 mb-3">{item.title}</h4>
-                <p className="relative text-slate-500 font-medium leading-relaxed">{item.desc}</p>
               </motion.div>
             ))}
           </div>
         </div>
       </section>
 
-      {/* --- Interactive Dark-Mode Dashboard Section --- */}
-      <section className="py-24 md:py-32 relative z-10 overflow-hidden bg-slate-50">
+      {/* --- Drive on Your Terms (Commercial vs Community) --- */}
+      <section id="drivers" className="py-24 md:py-32 relative z-10">
+        <div className="max-w-7xl mx-auto px-4 md:px-6">
+          <motion.div 
+            initial="hidden" whileInView="visible" viewport={{ once: true, margin: "-100px" }} variants={staggerContainer}
+            className="text-center max-w-2xl mx-auto mb-16 md:mb-24"
+          >
+            <motion.h2 variants={fadeUp} className="text-indigo-600 font-bold tracking-widest uppercase text-xs mb-4">Driver Ecosystem</motion.h2>
+            <motion.h3 variants={fadeUp} className="text-4xl md:text-5xl font-black text-slate-900 tracking-tighter mb-6">Drive on your terms.</motion.h3>
+            <motion.p variants={fadeUp} className="text-lg text-slate-500 font-medium">Whether you're looking for a full-time hustle or just want to cover your daily fuel costs, Shride has a place for you.</motion.p>
+          </motion.div>
+
+          <div className="grid md:grid-cols-2 gap-8 lg:gap-12 items-stretch max-w-5xl mx-auto">
+            {/* Commercial Driver */}
+            <motion.div
+              initial={{ opacity: 0, x: -30 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true, margin: "-100px" }} transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
+              className="bg-slate-900 text-white p-10 md:p-12 rounded-[2.5rem] relative overflow-hidden group shadow-2xl"
+            >
+              <div className="absolute top-0 right-0 w-64 h-64 bg-blue-500/20 rounded-full blur-[80px]" />
+              <Briefcase className="w-12 h-12 text-blue-400 mb-8" />
+              <h4 className="text-2xl md:text-3xl font-black mb-4 tracking-tight">Commercial Drivers</h4>
+              <p className="text-slate-400 text-lg mb-8 font-medium leading-relaxed">
+                Make Shride your full-time hustle. Accept instant on-demand rides, enjoy zero hidden fees, and get your earnings delivered via instant escrow payouts.
+              </p>
+              <ul className="space-y-4 mb-10">
+                {['Earn full-time income', 'Accept instant ride requests', 'Instant bank withdrawals'].map((feature, i) => (
+                  <li key={i} className="flex items-center gap-3 text-slate-300 font-medium">
+                    <CheckCircle2 className="w-5 h-5 text-blue-400 shrink-0" /> {feature}
+                  </li>
+                ))}
+              </ul>
+            </motion.div>
+
+            {/* Community Driver */}
+            <motion.div
+              initial={{ opacity: 0, x: 30 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true, margin: "-100px" }} transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
+              className="bg-white border border-slate-200 p-10 md:p-12 rounded-[2.5rem] relative overflow-hidden group shadow-lg"
+            >
+              <div className="absolute top-0 right-0 w-64 h-64 bg-indigo-500/10 rounded-full blur-[80px]" />
+              <GraduationCap className="w-12 h-12 text-indigo-600 mb-8" />
+              <h4 className="text-2xl md:text-3xl font-black text-slate-900 mb-4 tracking-tight">Community Drivers</h4>
+              <p className="text-slate-500 text-lg mb-8 font-medium leading-relaxed">
+                Just going to work or campus? Publish your empty seats, pick up verified peers along your route, and let them pay for your fuel.
+              </p>
+              <ul className="space-y-4 mb-10">
+                {['Cover fuel & maintenance', 'Pre-schedule your route', 'Drive only when you want'].map((feature, i) => (
+                  <li key={i} className="flex items-center gap-3 text-slate-700 font-medium">
+                    <CheckCircle2 className="w-5 h-5 text-indigo-500 shrink-0" /> {feature}
+                  </li>
+                ))}
+              </ul>
+            </motion.div>
+          </div>
+        </div>
+      </section>
+
+      {/* --- Trust & Wallet Engine --- */}
+      <section id="safety" className="py-24 md:py-32 relative z-10 overflow-hidden bg-[#050505]">
         <div className="max-w-7xl mx-auto px-4 md:px-6">
           <div className="grid lg:grid-cols-2 gap-16 lg:gap-24 items-center">
             
@@ -271,25 +337,24 @@ export default function Page() {
             <motion.div
               initial="hidden" whileInView="visible" viewport={{ once: true, margin: "-100px" }} variants={staggerContainer}
             >
-              <motion.h2 variants={fadeUp} className="text-indigo-600 font-bold tracking-widest uppercase text-xs mb-4">Trust & Verification</motion.h2>
-              <motion.h3 variants={fadeUp} className="text-4xl md:text-5xl font-black text-slate-900 tracking-tighter mb-6">Your safety is our absolute priority</motion.h3>
-              <motion.p variants={fadeUp} className="text-lg text-slate-500 mb-10 font-medium leading-relaxed">
-                Unlike public transport, Shride is a trusted network. Every single user is verified via their email and valid ID before they can offer or book a ride.
+              <motion.h2 variants={fadeUp} className="text-blue-500 font-bold tracking-widest uppercase text-xs mb-4">The Trust Engine</motion.h2>
+              <motion.h3 variants={fadeUp} className="text-4xl md:text-5xl font-black text-white tracking-tighter mb-6">Safe rides. Zero disputes.</motion.h3>
+              <motion.p variants={fadeUp} className="text-lg text-slate-400 mb-10 font-medium leading-relaxed">
+                The reason you can trust strangers in your car? Our dual Trust Engine: strict institutional verification and an automated Escrow Wallet.
               </motion.p>
 
               <div className="space-y-8">
                 {[
-                  { title: "Identity Verification", desc: "Email and official ID verification required for all accounts." },
-                  { title: "In-App Wallet System", desc: "100% cashless transactions. Load your wallet and fares split automatically." },
-                  { title: "Live GPS Tracking", desc: "Share your live trip status with friends and family instantly." }
+                  { title: "Corporate & Student IDs", desc: "Every Community Driver and passenger is verified via their corporate email or university ID. Strict accountability, always." },
+                  { title: "Escrow Wallet System", desc: "Passengers pay upfront. Funds are securely held by Shride and only released to the driver when the trip ends. No cash, no arguments." }
                 ].map((feature, i) => (
                   <motion.div variants={fadeUp} key={i} className="flex gap-5 group items-start">
-                    <div className="flex-shrink-0 w-12 h-12 rounded-full bg-white shadow-[0_4px_20px_rgba(0,0,0,0.05)] text-blue-600 flex items-center justify-center mt-1 group-hover:scale-110 transition-transform duration-500">
-                      <CheckCircle2 className="w-6 h-6" />
+                    <div className="flex-shrink-0 w-12 h-12 rounded-full bg-white/10 border border-white/20 text-blue-400 flex items-center justify-center mt-1 group-hover:bg-blue-600 group-hover:text-white transition-all duration-500">
+                      <Shield className="w-6 h-6" />
                     </div>
                     <div>
-                      <h4 className="text-lg font-bold text-slate-900 mb-1">{feature.title}</h4>
-                      <p className="text-slate-500 font-medium">{feature.desc}</p>
+                      <h4 className="text-lg font-bold text-slate-200 mb-1">{feature.title}</h4>
+                      <p className="text-slate-400 font-medium leading-relaxed">{feature.desc}</p>
                     </div>
                   </motion.div>
                 ))}
@@ -302,9 +367,8 @@ export default function Page() {
               whileInView={{ opacity: 1, x: 0 }}
               viewport={{ once: true, margin: "-100px" }}
               transition={{ duration: 1, ease: [0.16, 1, 0.3, 1] }}
-              className="relative rounded-[2.5rem] bg-[#0a0a0a] p-8 md:p-12 text-white overflow-hidden shadow-[0_40px_100px_-20px_rgba(0,0,0,0.3)] border border-white/10"
+              className="relative rounded-[2.5rem] bg-white/5 p-8 md:p-12 text-white overflow-hidden border border-white/10"
             >
-              {/* Premium Dark Lighting */}
               <div className="absolute top-0 left-0 w-full h-full bg-[radial-gradient(ellipse_at_top,_rgba(59,130,246,0.3)_0%,_transparent_70%)] pointer-events-none" />
               <div className="absolute bottom-0 right-0 w-[300px] h-[300px] bg-[radial-gradient(ellipse_at_bottom_right,_rgba(99,102,241,0.2)_0%,_transparent_70%)] pointer-events-none" />
               
@@ -313,12 +377,12 @@ export default function Page() {
                   <div className="w-12 h-12 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center backdrop-blur-md">
                     <CreditCard className="w-6 h-6 text-blue-400" />
                   </div>
-                  <span className="px-3 py-1 bg-green-500/10 text-green-400 text-xs font-bold uppercase tracking-wider rounded-full border border-green-500/20">Active</span>
+                  <span className="px-3 py-1 bg-green-500/10 text-green-400 text-xs font-bold uppercase tracking-wider rounded-full border border-green-500/20">Escrow Active</span>
                 </div>
                 
-                <h3 className="text-2xl font-semibold mb-2 text-slate-300">Shride Wallet</h3>
-                <p className="text-sm text-slate-500 mb-10 font-medium max-w-xs">
-                  Fund your wallet once and let the escrow system automatically split fares to the exact Naira.
+                <h3 className="text-2xl font-semibold mb-2 text-slate-200">Shride Wallet</h3>
+                <p className="text-sm text-slate-400 mb-10 font-medium max-w-xs">
+                  Your funds are secure. Fares are automatically split and transferred the moment you reach your destination.
                 </p>
                 
                 <div className="bg-white/5 border border-white/10 rounded-3xl p-8 backdrop-blur-xl relative overflow-hidden group hover:border-white/20 transition-colors">
@@ -330,7 +394,7 @@ export default function Page() {
                   <motion.button 
                     whileHover={{ scale: 1.02 }}
                     whileTap={{ scale: 0.98 }}
-                    className="w-full py-4 bg-white text-slate-900 rounded-2xl font-bold text-sm flex items-center justify-center gap-2 hover:bg-slate-100 transition-colors"
+                    className="w-full py-4 bg-blue-600 text-white rounded-2xl font-bold text-sm flex items-center justify-center gap-2 hover:bg-blue-700 transition-colors"
                   >
                     Fund Wallet <ArrowRight className="w-4 h-4" />
                   </motion.button>
@@ -343,24 +407,25 @@ export default function Page() {
       </section>
 
       {/* --- Minimal Footer --- */}
-      <footer className="bg-white text-slate-500 py-16 border-t border-slate-100 px-4 md:px-6">
+      <footer className="bg-white text-slate-500 py-16 px-4 md:px-6">
         <div className="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-4 gap-12">
           <div className="md:col-span-2">
             <div className="relative w-24 h-8 mb-6">
               <Image src="/Shride_logo.jpeg" alt="Shride Logo" fill className="object-contain mix-blend-multiply" />
             </div>
             <p className="max-w-xs text-sm font-medium leading-relaxed mb-6">
-              The premier ride-sharing network. Connecting commuters for safer, smarter, and cheaper travels.
+              The all-in-one mobility network. Ride, split, or drive—all on your terms.
             </p>
             <p className="text-xs font-semibold text-slate-400">© 2026 Shride Technologies.</p>
           </div>
           
           <div>
-            <h4 className="text-slate-900 font-bold mb-4 uppercase text-xs tracking-widest">Company</h4>
+            <h4 className="text-slate-900 font-bold mb-4 uppercase text-xs tracking-widest">Ecosystem</h4>
             <ul className="space-y-3 text-sm font-medium">
-              <li><a href="#" className="hover:text-slate-900 transition-colors">About Us</a></li>
-              <li><a href="#" className="hover:text-slate-900 transition-colors">Careers</a></li>
-              <li><a href="#" className="hover:text-slate-900 transition-colors">Press</a></li>
+              <li><a href="#" className="hover:text-slate-900 transition-colors">Instant Ride</a></li>
+              <li><a href="#" className="hover:text-slate-900 transition-colors">Smart Carpool</a></li>
+              <li><a href="#" className="hover:text-slate-900 transition-colors">Ride Split</a></li>
+              <li><a href="#" className="hover:text-slate-900 transition-colors">Scheduled Shuttle</a></li>
             </ul>
           </div>
 
@@ -369,7 +434,7 @@ export default function Page() {
             <ul className="space-y-3 text-sm font-medium">
               <li><a href="#" className="hover:text-slate-900 transition-colors">Terms of Service</a></li>
               <li><a href="#" className="hover:text-slate-900 transition-colors">Privacy Policy</a></li>
-              <li><a href="#" className="hover:text-slate-900 transition-colors">Cookie Policy</a></li>
+              <li><a href="#" className="hover:text-slate-900 transition-colors">Driver Agreement</a></li>
             </ul>
           </div>
         </div>
