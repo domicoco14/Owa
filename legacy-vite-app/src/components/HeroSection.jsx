@@ -14,7 +14,7 @@ const HeroSection = () => {
         {/* Navigation */}
         <nav className="hero-nav animate-fade-in-up">
           <div className="logo text-white">
-            <img src="/Shride_logo.jpeg" alt="Shride Logo" style={{ height: '54px', width: 'auto', borderRadius: '8px' }} />
+            <img src="/Shride_logo.png" alt="Shride Logo" style={{ height: '54px', width: 'auto', borderRadius: '8px' }} />
           </div>
           <div className="nav-links">
             <a href="#how-it-works">How it Works</a>

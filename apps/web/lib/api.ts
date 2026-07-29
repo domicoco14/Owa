@@ -1,0 +1,45 @@
+import { supabase } from './supabase';
+
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:3001';
+
+/**
+ * A wrapper around the native fetch API that automatically injects the current 
+ * user's Supabase JWT token into the Authorization header.
+ */
+export async function apiFetch(endpoint: string, options: RequestInit = {}) {
+  const { data: { session } } = await supabase.auth.getSession();
+
+  const headers = new Headers(options.headers || {});
+  
+  if (session?.access_token) {
+    headers.set('Authorization', `Bearer ${session.access_token}`);
+  }
+  
+  // Set default content type to JSON if not explicitly set
+  if (!headers.has('Content-Type') && options.method !== 'GET') {
+    headers.set('Content-Type', 'application/json');
+  }
+
+  const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+    ...options,
+    headers,
+  });
+
+  // Handle common HTTP errors
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => null);
+    let errorMessage = `API Error: ${response.status} ${response.statusText}`;
+    
+    if (errorData?.message) {
+      errorMessage = Array.isArray(errorData.message) 
+        ? errorData.message.join(', ') 
+        : errorData.message;
+    }
+    
+    throw new Error(errorMessage);
+  }
+
+  // Handle empty responses (like a 204 No Content)
+  const text = await response.text();
+  return text ? JSON.parse(text) : null;
+}

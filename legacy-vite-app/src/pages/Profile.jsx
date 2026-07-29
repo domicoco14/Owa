@@ -119,7 +119,7 @@ const Profile = () => {
   return (
     <div className="profile-wrapper">
       <nav className="dashboard-nav">
-        <img src="/Shride_logo.jpeg" alt="Shride Logo" style={{ height: '30px' }} />
+        <img src="/Shride_logo.png" alt="Shride Logo" style={{ height: '30px' }} />
         <div className="nav-right">
           <Link to="/dashboard" className="back-btn-simple">Back to Dashboard</Link>
         </div>

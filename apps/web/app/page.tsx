@@ -73,20 +73,22 @@ export default function Page() {
         className="fixed w-full top-0 z-50 px-4 sm:px-6 pt-4 sm:pt-6"
       >
         <div className="max-w-7xl mx-auto">
-          <div className="h-16 md:h-[72px] bg-white/70 backdrop-blur-2xl border border-white/40 shadow-[0_8px_30px_rgba(0,0,0,0.04)] rounded-full flex items-center justify-between px-4 md:px-8 transition-all duration-300">
-            <Link href="/" className="flex items-center gap-3 group">
-              <div className="relative w-24 h-8 md:w-28 md:h-9">
-                <Image src="/Shride_logo.jpeg" alt="Shride Logo" fill className="object-contain mix-blend-multiply group-hover:opacity-80 transition-opacity" />
-              </div>
-            </Link>
-            
-            <div className="hidden lg:flex items-center gap-8">
-              <a href="#ecosystem" className="text-sm font-semibold text-slate-600 hover:text-slate-900 transition-colors">Ecosystem</a>
-              <a href="#drivers" className="text-sm font-semibold text-slate-600 hover:text-slate-900 transition-colors">Drivers</a>
-              <a href="#safety" className="text-sm font-semibold text-slate-600 hover:text-slate-900 transition-colors">Safety</a>
+          <div className="h-16 md:h-[72px] bg-white/70 backdrop-blur-2xl border border-white/40 shadow-[0_8px_30px_rgba(0,0,0,0.04)] rounded-full flex items-center px-4 md:px-8 transition-all duration-300 relative">
+            <div className="flex-1 flex items-center">
+              <Link href="/" className="flex items-center gap-3 group">
+                <div className="relative w-40 h-12 md:w-56 md:h-16">
+                  <Image src="/Shride_logo.png" alt="Shride Logo" fill className="object-contain group-hover:opacity-80 transition-opacity" />
+                </div>
+              </Link>
             </div>
             
-            <div className="hidden sm:flex items-center gap-3">
+            <div className="hidden md:flex items-center gap-10 absolute left-1/2 -translate-x-1/2">
+              <Link href="#ecosystem" className="text-base font-bold text-slate-600 hover:text-blue-600 transition-colors">Ecosystem</Link>
+              <Link href="#drivers" className="text-base font-bold text-slate-600 hover:text-blue-600 transition-colors">Drivers</Link>
+              <Link href="#safety" className="text-base font-bold text-slate-600 hover:text-blue-600 transition-colors">Safety</Link>
+            </div>
+            
+            <div className="hidden md:flex flex-1 items-center justify-end gap-3">
               <Link href="/auth" className="px-5 py-2.5 rounded-full text-sm font-semibold text-slate-700 hover:bg-slate-100/80 transition-colors">
                 Log in
               </Link>
@@ -175,7 +177,7 @@ export default function Page() {
                 <motion.button 
                   whileHover={{ scale: 1.02 }}
                   whileTap={{ scale: 0.98 }}
-                  className="w-full px-8 py-4 rounded-full bg-white/50 backdrop-blur-sm border border-slate-200 text-slate-900 font-semibold text-lg hover:bg-white hover:shadow-sm transition-all"
+                  className="w-full px-8 py-4 rounded-full bg-white/50 backdrop-blur-sm border border-blue-200 text-blue-600 font-bold text-lg hover:bg-white hover:border-blue-300 hover:shadow-[0_8px_30px_rgba(59,130,246,0.12)] transition-all flex items-center justify-center"
                 >
                   Drive & Earn
                 </motion.button>
@@ -340,12 +342,12 @@ export default function Page() {
               <motion.h2 variants={fadeUp} className="text-blue-500 font-bold tracking-widest uppercase text-xs mb-4">The Trust Engine</motion.h2>
               <motion.h3 variants={fadeUp} className="text-4xl md:text-5xl font-black text-white tracking-tighter mb-6">Safe rides. Zero disputes.</motion.h3>
               <motion.p variants={fadeUp} className="text-lg text-slate-400 mb-10 font-medium leading-relaxed">
-                The reason you can trust strangers in your car? Our dual Trust Engine: strict institutional verification and an automated Escrow Wallet.
+                The reason you can trust strangers in your car? Our powerful Trust Engine and automated Escrow Wallet system.
               </motion.p>
 
               <div className="space-y-8">
                 {[
-                  { title: "Corporate & Student IDs", desc: "Every Community Driver and passenger is verified via their corporate email or university ID. Strict accountability, always." },
+                  { title: "Strict Identity Verification", desc: "Every user goes through a comprehensive identity check before they can book or offer a ride. Safety is our foundation." },
                   { title: "Escrow Wallet System", desc: "Passengers pay upfront. Funds are securely held by Shride and only released to the driver when the trip ends. No cash, no arguments." }
                 ].map((feature, i) => (
                   <motion.div variants={fadeUp} key={i} className="flex gap-5 group items-start">
@@ -410,8 +412,8 @@ export default function Page() {
       <footer className="bg-white text-slate-500 py-16 px-4 md:px-6">
         <div className="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-4 gap-12">
           <div className="md:col-span-2">
-            <div className="relative w-24 h-8 mb-6">
-              <Image src="/Shride_logo.jpeg" alt="Shride Logo" fill className="object-contain mix-blend-multiply" />
+            <div className="relative w-48 h-16 mb-6">
+              <Image src="/Shride_logo.png" alt="Shride Logo" fill className="object-contain" />
             </div>
             <p className="max-w-xs text-sm font-medium leading-relaxed mb-6">
               The all-in-one mobility network. Ride, split, or drive—all on your terms.

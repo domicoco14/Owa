@@ -1,0 +1,52 @@
+import { Controller, Post, Get, Patch, Body, UseGuards, Req, BadRequestException, Param } from '@nestjs/common';
+import { UsersService } from './users.service';
+import { SupabaseGuard } from '../auth/supabase.guard';
+import { ActiveMode } from '@prisma/client';
+
+@Controller('users')
+export class UsersController {
+  constructor(private readonly usersService: UsersService) {}
+
+  // Sync is called after frontend signup. We use the Supabase Auth token to verify.
+  @UseGuards(SupabaseGuard)
+  @Post('sync')
+  async syncUser(@Req() req, @Body() body: { fullName?: string, phone?: string }) {
+    // req.user is attached by the SupabaseStrategy
+    return this.usersService.syncUser(
+      req.user.supabaseId,
+      req.user.email,
+      body.fullName,
+      body.phone
+    );
+  }
+
+  @UseGuards(SupabaseGuard)
+  @Get('me')
+  async getCurrentUser(@Req() req) {
+    return this.usersService.getCurrentUser(req.user.supabaseId);
+  }
+
+  @UseGuards(SupabaseGuard)
+  @Patch('mode')
+  async toggleMode(@Req() req, @Body() body: { mode: ActiveMode }) {
+    return this.usersService.toggleActiveMode(req.user.supabaseId, body.mode);
+  }
+
+  @UseGuards(SupabaseGuard)
+  @Post('upgrade-to-driver')
+  async submitKyc(@Req() req, @Body() body: { nin: string, bvn: string, licenseUrl: string }) {
+    return this.usersService.submitKyc(req.user.supabaseId, body);
+  }
+
+  // --- ADMIN ROUTES (No AuthGuard for MVP simplicity, would be locked down in production) ---
+
+  @Get('admin/pending-drivers')
+  async getPendingDrivers() {
+    return this.usersService.getPendingDrivers();
+  }
+
+  @Patch('admin/:id/verify')
+  async verifyDriver(@Param('id') userId: string) {
+    return this.usersService.verifyDriver(userId);
+  }
+}

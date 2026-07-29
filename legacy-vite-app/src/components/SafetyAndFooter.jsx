@@ -65,7 +65,7 @@ const SafetyAndFooter = () => {
           
           <div className="footer-brand-col">
             <div className="footer-logo" style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-              <img src="/Shride_logo.jpeg" alt="Shride Logo" style={{ height: '40px', width: 'auto', borderRadius: '6px' }} />
+              <img src="/Shride_logo.png" alt="Shride Logo" style={{ height: '40px', width: 'auto', borderRadius: '6px' }} />
               <h2>Shride</h2>
             </div>
             <p className="footer-desc">

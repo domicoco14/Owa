@@ -35,7 +35,7 @@ const SidebarLayout = () => {
       <aside className="sidebar">
         <div className="sidebar-header">
           <div className="logo-container">
-            <img src="/Shride_logo.jpeg" alt="Shride" style={{ height: '40px', objectFit: 'contain' }} />
+            <img src="/Shride_logo.png" alt="Shride" style={{ height: '40px', objectFit: 'contain' }} />
           </div>
         </div>
 
