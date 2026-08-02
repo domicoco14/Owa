@@ -3,7 +3,12 @@ import { AppModule } from './app.module';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
-  app.enableCors(); // Allow Next.js frontend to talk to it
+  
+  app.enableCors(); // Essential for Next.js to talk to NestJS
+  
+  const jwtSecret = process.env.SUPABASE_JWT_SECRET;
+  console.log('✅ BACKEND STARTUP: JWT Secret loaded?', !!jwtSecret, jwtSecret ? '(Starts with: ' + jwtSecret.substring(0, 5) + '...)' : '');
+
   await app.listen(process.env.PORT ?? 3001);
 }
 bootstrap();

@@ -4,44 +4,64 @@ import React, { useState, useEffect } from 'react';
 import { apiFetch } from '../../lib/api';
 import { Sidebar } from '../../components/Sidebar';
 import { TopHeader } from '../../components/TopHeader';
+import SecurityOnboardingModal from '../../components/SecurityOnboardingModal';
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [activeMode, setActiveMode] = useState<'PASSENGER' | 'DRIVER'>('PASSENGER');
+  
+  const [userProfile, setUserProfile] = useState<any>(null);
+  const [needsOnboarding, setNeedsOnboarding] = useState(false);
 
-  // Load the user's real active mode from the backend
-  useEffect(() => {
-    async function fetchMode() {
-      try {
-        const data = await apiFetch('/users/me');
-        if (data?.activeMode) {
+  const fetchProfile = async () => {
+    try {
+      const data = await apiFetch('/users/me');
+      if (data) {
+        setUserProfile(data);
+        if (data.activeMode) {
           setActiveMode(data.activeMode);
         }
-      } catch (err) {
-        console.error('Failed to load user mode', err);
+        
+        // Check if mandatory fields are missing
+        if (!data.phoneNumber || !data.dateOfBirth || !data.emergencyContactName || !data.city) {
+          // Delay the modal slightly to give them a glimpse of the dashboard
+          setTimeout(() => setNeedsOnboarding(true), 2000);
+        } else {
+          setNeedsOnboarding(false);
+        }
       }
+    } catch (err) {
+      console.error('Failed to load user profile', err);
     }
-    fetchMode();
+  };
+
+  useEffect(() => {
+    fetchProfile();
   }, []);
 
   const handleToggleMode = async (mode: 'PASSENGER' | 'DRIVER') => {
     try {
-      // Optimistically update UI
       setActiveMode(mode);
-      
       await apiFetch('/users/mode', {
         method: 'PATCH',
         body: JSON.stringify({ mode })
       });
     } catch (err: any) {
       alert(err.message || 'Failed to switch mode. Ensure you are verified.');
-      setActiveMode('PASSENGER'); // Revert on failure
+      setActiveMode('PASSENGER'); 
     }
   };
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] flex overflow-hidden font-sans">
+    <div className="min-h-screen bg-[#F8FAFC] flex overflow-hidden font-sans relative">
       
+      {needsOnboarding && (
+        <SecurityOnboardingModal 
+          user={userProfile} 
+          onComplete={fetchProfile} 
+        />
+      )}
+
       <Sidebar 
         isOpen={isSidebarOpen} 
         onClose={() => setIsSidebarOpen(false)} 
@@ -58,7 +78,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
         {/* PAGE CONTENT */}
         <main className="flex-1 overflow-y-auto p-4 md:p-6 relative">
-          {/* Decorative background blur inside the main content area */}
           <div className="absolute top-0 right-0 w-96 h-96 bg-blue-400/10 blur-[120px] rounded-full pointer-events-none" />
           <div className="absolute bottom-0 left-0 w-96 h-96 bg-indigo-400/10 blur-[120px] rounded-full pointer-events-none" />
           

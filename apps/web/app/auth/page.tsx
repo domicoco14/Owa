@@ -34,13 +34,19 @@ function AuthContent() {
     setSuccessMsg('');
     try {
       if (type === 'signup') {
-        const { error } = await supabase.auth.signUp({
+        const { data, error } = await supabase.auth.signUp({
           email,
           password,
           options: { data: { full_name: fullName } }
         });
         if (error) throw error;
-        setSuccessMsg('Success! Check your email for the confirmation link.');
+        
+        if (data.session) {
+          // Email confirmation is disabled in Supabase, auto-login successful
+          router.push('/dashboard');
+        } else {
+          setSuccessMsg('Success! Check your email for the confirmation link.');
+        }
       } else {
         const { error } = await supabase.auth.signInWithPassword({
           email,
@@ -102,22 +108,6 @@ function AuthContent() {
             </p>
           </div>
 
-          <div className="flex flex-col gap-3 mb-6">
-            <button type="button" onClick={() => handleSocialLogin('google')} className="flex w-full items-center justify-center gap-3 rounded-xl bg-white border border-slate-200 shadow-sm p-3 text-slate-700 hover:bg-slate-50 transition" disabled={loading}>
-              <svg className="h-5 w-5" viewBox="0 0 24 24"><path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/><path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/><path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"/><path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/></svg>
-              <span className="font-semibold text-sm">Continue with Google</span>
-            </button>
-            <button type="button" onClick={() => handleSocialLogin('facebook')} className="flex w-full items-center justify-center gap-3 rounded-xl bg-[#1877F2] p-3 text-white hover:bg-[#166FE5] shadow-sm transition" disabled={loading}>
-              <svg className="h-5 w-5" fill="currentColor" viewBox="0 0 24 24"><path d="M22.675 0h-21.35c-.732 0-1.325.593-1.325 1.325v21.351c0 .731.593 1.324 1.325 1.324h11.495v-9.294h-3.128v-3.622h3.128v-2.671c0-3.1 1.893-4.788 4.659-4.788 1.325 0 2.463.099 2.795.143v3.24l-1.918.001c-1.504 0-1.795.715-1.795 1.763v2.312h3.587l-.467 3.622h-3.12v9.293h6.116c.73 0 1.323-.593 1.323-1.325v-21.35c0-.732-.593-1.325-1.325-1.325z"/></svg>
-              <span className="font-semibold text-sm">Continue with Facebook</span>
-            </button>
-          </div>
-
-          <div className="relative mb-6">
-            <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-slate-200" /></div>
-            <div className="relative flex justify-center text-xs uppercase tracking-widest"><span className="bg-[#F8FAFC] px-4 text-slate-400 font-semibold">Or</span></div>
-          </div>
-
           {errorMsg && <div className="mb-4 text-xs text-red-600 bg-red-50 p-3 rounded-lg border border-red-100">{errorMsg}</div>}
           {successMsg && <div className="mb-4 text-xs text-green-700 bg-green-50 p-3 rounded-lg border border-green-100">{successMsg}</div>}
 
@@ -163,18 +153,6 @@ function AuthContent() {
                 <h1 className="text-3xl font-black text-slate-900 mb-2 tracking-tight">Sign in</h1>
                 <p className="text-slate-500 font-medium">Log in to your Shride account</p>
               </motion.div>
-              
-              <motion.div variants={itemVariants} className="flex flex-col gap-3 mb-6">
-                <button type="button" onClick={() => handleSocialLogin('google')} className="flex w-full items-center justify-center gap-3 rounded-xl bg-white border border-slate-200 shadow-sm p-3 text-slate-700 hover:bg-slate-50 transition" disabled={loading}>
-                  <svg className="h-5 w-5" viewBox="0 0 24 24"><path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/><path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/><path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"/><path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/></svg>
-                  <span className="font-semibold text-sm">Continue with Google</span>
-                </button>
-              </motion.div>
-
-              <motion.div variants={itemVariants} className="relative mb-6">
-                <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-slate-200" /></div>
-                <div className="relative flex justify-center text-[10px] uppercase tracking-widest font-bold"><span className="bg-[#f0f4f8] px-3 text-slate-400 rounded-full">Or</span></div>
-              </motion.div>
 
               {errorMsg && !isRightPanelActive && <div className="mb-4 text-xs text-red-600 bg-red-50 p-3 rounded-lg border border-red-100">{errorMsg}</div>}
 
@@ -206,18 +184,6 @@ function AuthContent() {
               <motion.div variants={itemVariants} className="text-center mb-8">
                 <h1 className="text-3xl font-black text-slate-900 mb-2 tracking-tight">Create Account</h1>
                 <p className="text-slate-500 font-medium">Join the smart commute club</p>
-              </motion.div>
-
-              <motion.div variants={itemVariants} className="flex flex-col gap-3 mb-6">
-                <button type="button" onClick={() => handleSocialLogin('google')} className="flex w-full items-center justify-center gap-3 rounded-xl bg-white border border-slate-200 shadow-sm p-3 text-slate-700 hover:bg-slate-50 transition" disabled={loading}>
-                  <svg className="h-5 w-5" viewBox="0 0 24 24"><path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/><path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/><path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"/><path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/></svg>
-                  <span className="font-semibold text-sm">Continue with Google</span>
-                </button>
-              </motion.div>
-
-              <motion.div variants={itemVariants} className="relative mb-6">
-                <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-slate-200" /></div>
-                <div className="relative flex justify-center text-[10px] uppercase tracking-widest font-bold"><span className="bg-[#f0f4f8] px-3 text-slate-400 rounded-full">Or</span></div>
               </motion.div>
 
               {errorMsg && isRightPanelActive && <div className="mb-4 text-xs text-red-600 bg-red-50 p-3 rounded-lg border border-red-100">{errorMsg}</div>}

@@ -23,7 +23,7 @@ export class UsersController {
   @UseGuards(SupabaseGuard)
   @Get('me')
   async getCurrentUser(@Req() req) {
-    return this.usersService.getCurrentUser(req.user.supabaseId);
+    return this.usersService.getCurrentUser(req.user.supabaseId, req.user.email);
   }
 
   @UseGuards(SupabaseGuard)
@@ -36,6 +36,20 @@ export class UsersController {
   @Post('upgrade-to-driver')
   async submitKyc(@Req() req, @Body() body: { nin: string, bvn: string, licenseUrl: string }) {
     return this.usersService.submitKyc(req.user.supabaseId, body);
+  }
+
+  @UseGuards(SupabaseGuard)
+  @Patch('onboard')
+  async submitOnboarding(@Req() req, @Body() body: {
+    phoneNumber: string;
+    dateOfBirth: string;
+    gender: string;
+    emergencyContactName: string;
+    emergencyContactPhone: string;
+    city: string;
+    profilePictureUrl?: string;
+  }) {
+    return this.usersService.submitOnboarding(req.user.supabaseId, body);
   }
 
   // --- ADMIN ROUTES (No AuthGuard for MVP simplicity, would be locked down in production) ---

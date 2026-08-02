@@ -10,6 +10,10 @@ export class UsersService {
     // Check if user already exists
     const existingUser = await this.prisma.user.findUnique({
       where: { supabaseId },
+      include: {
+        wallet: true,
+        vehicles: true,
+      }
     });
 
     if (existingUser) {
@@ -32,12 +36,13 @@ export class UsersService {
       },
       include: {
         wallet: true,
+        vehicles: true,
       }
     });
   }
 
-  async getCurrentUser(supabaseId: string) {
-    const user = await this.prisma.user.findUnique({
+  async getCurrentUser(supabaseId: string, email?: string) {
+    let user = await this.prisma.user.findUnique({
       where: { supabaseId },
       include: {
         wallet: true,
@@ -45,8 +50,39 @@ export class UsersService {
       }
     });
 
+    // Auto-sync mechanism: If user exists in Supabase (we got a valid token) but not in Postgres, create them
+    if (!user && email) {
+      user = await this.syncUser(supabaseId, email);
+    }
+
     if (!user) throw new NotFoundException('User profile not found in database');
     return user;
+  }
+
+  async submitOnboarding(supabaseId: string, data: {
+    phoneNumber: string;
+    dateOfBirth: string;
+    gender: string;
+    emergencyContactName: string;
+    emergencyContactPhone: string;
+    city: string;
+    profilePictureUrl?: string;
+  }) {
+    const user = await this.prisma.user.findUnique({ where: { supabaseId } });
+    if (!user) throw new NotFoundException('User not found');
+
+    return this.prisma.user.update({
+      where: { supabaseId },
+      data: {
+        phoneNumber: data.phoneNumber,
+        dateOfBirth: new Date(data.dateOfBirth),
+        gender: data.gender,
+        emergencyContactName: data.emergencyContactName,
+        emergencyContactPhone: data.emergencyContactPhone,
+        city: data.city,
+        profilePictureUrl: data.profilePictureUrl,
+      },
+    });
   }
 
   async toggleActiveMode(supabaseId: string, mode: ActiveMode) {
