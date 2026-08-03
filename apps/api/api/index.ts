@@ -1,12 +1,12 @@
 import { NestFactory } from '@nestjs/core';
 import { ExpressAdapter } from '@nestjs/platform-express';
 import { AppModule } from '../src/app.module';
-import * as express from 'express';
 
-let cachedServer: express.Express | undefined;
+let cachedServer: any;
 
 async function bootstrap() {
   if (!cachedServer) {
+    const express = require('express');
     const expressApp = express();
     const nestApp = await NestFactory.create(AppModule, new ExpressAdapter(expressApp));
     nestApp.enableCors();
@@ -18,5 +18,8 @@ async function bootstrap() {
 
 export default async function handler(req: any, res: any) {
   const server = await bootstrap();
-  server(req, res);
+  if (server) {
+    server(req, res);
+  }
 }
+
