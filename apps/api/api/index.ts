@@ -1,3 +1,4 @@
+import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
 import { ExpressAdapter } from '@nestjs/platform-express';
 import { AppModule } from '../src/app.module';
@@ -8,7 +9,7 @@ async function bootstrap() {
   if (!cachedServer) {
     const express = require('express');
     const expressApp = express();
-    const nestApp = await NestFactory.create(AppModule, new ExpressAdapter(expressApp));
+    const nestApp = await NestFactory.create(AppModule, new ExpressAdapter(expressApp), { abortOnError: false });
     nestApp.enableCors();
     await nestApp.init();
     cachedServer = expressApp;
