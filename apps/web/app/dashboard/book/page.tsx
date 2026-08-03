@@ -4,22 +4,39 @@ import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { MapPin, Search, Navigation, Clock, Car, Users, ArrowRight, ChevronDown } from 'lucide-react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { apiFetch } from '../../../lib/api';
 
 export default function BookRide() {
+  const router = useRouter();
   const [pickup, setPickup] = useState('');
   const [dropoff, setDropoff] = useState('');
   const [showOptions, setShowOptions] = useState(false);
   const [selectedRide, setSelectedRide] = useState<'INSTANT' | 'CARPOOL' | null>(null);
   const [isSearching, setIsSearching] = useState(false);
 
-  // Simulate finding a ride
-  const handleConfirm = () => {
+  const [errorMsg, setErrorMsg] = useState('');
+
+  // Call the backend to create the ride
+  const handleConfirm = async () => {
+    if (!pickup || !dropoff || !selectedRide) return;
     setIsSearching(true);
-    setTimeout(() => {
-      // Typically you would redirect to an active trip page here
+    setErrorMsg('');
+    try {
+      await apiFetch('/bookings/book', {
+        method: 'POST',
+        body: JSON.stringify({
+          pickup,
+          dropoff,
+          rideType: selectedRide
+        })
+      });
+      // Redirect to active rides
+      router.push('/dashboard/rides');
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Failed to book ride');
       setIsSearching(false);
-      alert('Ride Confirmed! Driver is on the way.');
-    }, 3000);
+    }
   };
 
   // Trigger options when both fields have some text
@@ -82,6 +99,7 @@ export default function BookRide() {
           className="bg-white/90 backdrop-blur-3xl shadow-[0_20px_60px_rgba(0,0,0,0.1)] rounded-[2rem] border border-white p-6"
         >
           <h2 className="text-2xl font-black text-slate-800 mb-6">Where to?</h2>
+          {errorMsg && <div className="mb-4 text-xs text-red-600 bg-red-50 p-3 rounded-lg border border-red-100">{errorMsg}</div>}
 
           {/* Location Inputs */}
           <div className="relative space-y-4 mb-2">
