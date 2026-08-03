@@ -14,8 +14,42 @@ export default function BookRide() {
   const [showOptions, setShowOptions] = useState(false);
   const [selectedRide, setSelectedRide] = useState<'INSTANT' | 'CARPOOL' | null>(null);
   const [isSearching, setIsSearching] = useState(false);
+  const [isDetecting, setIsDetecting] = useState(false);
 
   const [errorMsg, setErrorMsg] = useState('');
+
+  // Auto-detect location on mount
+  React.useEffect(() => {
+    if (typeof window !== 'undefined' && navigator.geolocation) {
+      setIsDetecting(true);
+      navigator.geolocation.getCurrentPosition(
+        async (position) => {
+          try {
+            const { latitude, longitude } = position.coords;
+            const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}`);
+            const data = await res.json();
+            
+            const address = data.address;
+            const locationName = address.road 
+              ? `${address.road}, ${address.city || address.town || address.state}` 
+              : data.display_name.split(',').slice(0, 2).join(', ');
+            
+            setPickup(locationName);
+          } catch (err) {
+            console.error('Failed to reverse geocode', err);
+            setPickup('Current Location');
+          } finally {
+            setIsDetecting(false);
+          }
+        },
+        (err) => {
+          console.warn('Geolocation denied or failed', err);
+          setIsDetecting(false);
+        },
+        { enableHighAccuracy: true, timeout: 10000 }
+      );
+    }
+  }, []);
 
   // Call the backend to create the ride
   const handleConfirm = async () => {
@@ -114,10 +148,11 @@ export default function BookRide() {
               </div>
               <input 
                 type="text" 
-                placeholder="Current Location"
+                placeholder={isDetecting ? 'Detecting your location...' : 'Current Location'}
                 value={pickup}
                 onChange={(e) => setPickup(e.target.value)}
                 className="w-full bg-transparent border-none focus:ring-0 text-slate-800 font-bold placeholder:font-medium placeholder:text-slate-400 py-2 pr-4 outline-none"
+                disabled={isDetecting}
               />
             </div>
 

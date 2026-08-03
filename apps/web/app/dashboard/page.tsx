@@ -63,7 +63,7 @@ export default function DashboardOverview() {
       <motion.div variants={itemVariants} className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
           <h2 className="text-xl md:text-2xl font-black text-slate-800 tracking-tight mb-0.5">
-            Welcome back, {isLoading ? '...' : (user?.fullName?.split(' ')[0] || 'User')}
+            Welcome back, {isLoading ? '...' : (user?.fullName?.split(' ')[0] || user?.email?.split('@')[0] || 'User')}
           </h2>
           <p className="text-slate-500 font-medium text-xs md:text-sm">
             Here's what is happening with your account today.

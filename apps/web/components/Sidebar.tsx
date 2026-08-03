@@ -15,6 +15,8 @@ import {
   Navigation
 } from 'lucide-react';
 
+import Image from 'next/image';
+
 export const navigation = [
   { name: 'Overview', href: '/dashboard', icon: LayoutDashboard },
   { name: 'Book a Ride', href: '/dashboard/book', icon: Navigation },
@@ -37,13 +39,20 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
     <>
       {/* --- SIDEBAR (Desktop) --- */}
       <aside className="hidden md:flex flex-col w-72 bg-white/60 backdrop-blur-3xl border-r border-white/80 shadow-[10px_0_30px_rgba(8,_112,_184,_0.03)] z-20">
-        <div className="h-24 flex items-center px-8 border-b border-slate-100/50">
-          <Link href="/dashboard" className="text-2xl font-black bg-clip-text text-transparent bg-gradient-to-r from-blue-600 to-indigo-600 tracking-tight">
-            Shride.
+        <div className="h-32 flex items-center px-6 border-b border-slate-100/50 pt-2">
+          <Link href="/dashboard" className="block relative w-56 h-24 -ml-4 hover:opacity-90 transition-opacity">
+            <Image 
+              src="/Shride_logo.png" 
+              alt="Shride Logo" 
+              fill 
+              sizes="224px"
+              className="object-contain object-left" 
+              priority
+            />
           </Link>
         </div>
         
-        <nav className="flex-1 px-4 py-8 space-y-2">
+        <nav className="px-4 pt-6 pb-2 space-y-2">
           {navigation.map((item) => {
             const isActive = pathname === item.href;
             return (
@@ -62,14 +71,14 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
               </Link>
             );
           })}
+          
+          <div className="pt-2">
+            <button className="flex items-center w-full px-4 py-3.5 text-slate-500 font-semibold rounded-2xl hover:bg-red-50 hover:text-red-600 transition-colors group">
+              <LogOut className="w-5 h-5 mr-4 text-slate-400 group-hover:text-red-500 transition-colors" />
+              Sign out
+            </button>
+          </div>
         </nav>
-
-        <div className="p-6 border-t border-slate-100/50">
-          <button className="flex items-center w-full px-4 py-3 text-slate-500 font-semibold rounded-2xl hover:bg-red-50 hover:text-red-600 transition-colors group">
-            <LogOut className="w-5 h-5 mr-4 text-slate-400 group-hover:text-red-500 transition-colors" />
-            Sign out
-          </button>
-        </div>
       </aside>
 
       {/* --- MOBILE OVERLAY --- */}
@@ -90,8 +99,16 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
               transition={{ type: "spring", bounce: 0, duration: 0.4 }}
               className="fixed inset-y-0 left-0 w-72 bg-white/90 backdrop-blur-3xl shadow-2xl z-50 flex flex-col md:hidden border-r border-white"
             >
-              <div className="h-20 flex items-center justify-between px-6 border-b border-slate-100">
-                <span className="text-xl font-black bg-clip-text text-transparent bg-gradient-to-r from-blue-600 to-indigo-600">Shride.</span>
+              <div className="h-28 flex items-center justify-between px-4 border-b border-slate-100">
+                <Link href="/dashboard" className="block relative w-48 h-20 -ml-2" onClick={onClose}>
+                  <Image 
+                    src="/Shride_logo.png" 
+                    alt="Shride Logo" 
+                    fill 
+                    sizes="192px"
+                    className="object-contain object-left" 
+                  />
+                </Link>
                 <button onClick={onClose} className="p-2 text-slate-400 hover:bg-slate-100 rounded-full">
                   <X className="w-5 h-5" />
                 </button>

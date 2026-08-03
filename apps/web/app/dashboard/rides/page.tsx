@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { MapPin, Navigation, Clock, Car, Phone, Star, ShieldCheck, User } from 'lucide-react';
-import { apiFetch } from '../../../../lib/api';
+import { apiFetch } from '../../../lib/api';
 
 export default function MyRides() {
   const [activeRides, setActiveRides] = useState<any[]>([]);
