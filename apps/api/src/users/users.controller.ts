@@ -23,7 +23,7 @@ export class UsersController {
   @UseGuards(SupabaseGuard)
   @Get('me')
   async getCurrentUser(@Req() req) {
-    return this.usersService.getCurrentUser(req.user.supabaseId, req.user.email);
+    return this.usersService.getCurrentUser(req.user.supabaseId, req.user.email, req.user.fullName);
   }
 
   @UseGuards(SupabaseGuard)

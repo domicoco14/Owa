@@ -25,6 +25,11 @@ export class SupabaseStrategy extends PassportStrategy(Strategy, 'supabase') {
       throw new UnauthorizedException();
     }
     // The payload contains the Supabase User details (sub is the UUID)
-    return { supabaseId: payload.sub, email: payload.email, role: payload.role };
+    return { 
+      supabaseId: payload.sub, 
+      email: payload.email, 
+      role: payload.role,
+      fullName: payload.user_metadata?.full_name 
+    };
   }
 }

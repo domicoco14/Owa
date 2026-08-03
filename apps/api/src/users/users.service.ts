@@ -41,7 +41,7 @@ export class UsersService {
     });
   }
 
-  async getCurrentUser(supabaseId: string, email?: string) {
+  async getCurrentUser(supabaseId: string, email?: string, fullName?: string) {
     let user = await this.prisma.user.findUnique({
       where: { supabaseId },
       include: {
@@ -52,7 +52,17 @@ export class UsersService {
 
     // Auto-sync mechanism: If user exists in Supabase (we got a valid token) but not in Postgres, create them
     if (!user && email) {
-      user = await this.syncUser(supabaseId, email);
+      user = await this.syncUser(supabaseId, email, fullName);
+    } else if (user && !user.fullName && fullName) {
+      // Auto-heal missing fullName from token for existing users
+      user = await this.prisma.user.update({
+        where: { supabaseId },
+        data: { fullName },
+        include: {
+          wallet: true,
+          vehicles: true,
+        }
+      });
     }
 
     if (!user) throw new NotFoundException('User profile not found in database');
