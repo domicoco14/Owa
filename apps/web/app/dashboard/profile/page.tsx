@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { User, Phone, MapPin, Calendar, CheckCircle2, Camera, UploadCloud, Save } from 'lucide-react';
-import { apiFetch } from '../../../../lib/api';
+import { apiFetch } from '../../../lib/api';
 import Image from 'next/image';
 
 export default function ProfilePage() {
