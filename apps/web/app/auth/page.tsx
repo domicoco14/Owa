@@ -115,16 +115,16 @@ function AuthContent() {
             {isRightPanelActive && (
               <div className="relative">
                 <User className="absolute inset-y-0 left-4 h-full w-5 text-slate-400 pointer-events-none" />
-                <input type="text" value={fullName} onChange={(e) => setFullName(e.target.value)} className="w-full rounded-xl bg-white border border-slate-200 py-3 pl-12 pr-4 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-sm" placeholder="Full Name" required />
+                <input type="text" value={fullName} onChange={(e) => setFullName(e.target.value)} className="w-full rounded-xl bg-white border border-slate-200 py-3 pl-12 pr-4 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-sm" placeholder="Full Name" required />
               </div>
             )}
             <div className="relative">
               <Mail className="absolute inset-y-0 left-4 h-full w-5 text-slate-400 pointer-events-none" />
-              <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full rounded-xl bg-white border border-slate-200 py-3 pl-12 pr-4 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-sm" placeholder="Email Address" required />
+              <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full rounded-xl bg-white border border-slate-200 py-3 pl-12 pr-4 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-sm" placeholder="Email Address" required />
             </div>
             <div className="relative">
               <Lock className="absolute inset-y-0 left-4 h-full w-5 text-slate-400 pointer-events-none" />
-              <input type={showPassword ? 'text' : 'password'} value={password} onChange={(e) => setPassword(e.target.value)} className="w-full rounded-xl bg-white border border-slate-200 py-3 pl-12 pr-12 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-sm" placeholder="Password" required />
+              <input type={showPassword ? 'text' : 'password'} value={password} onChange={(e) => setPassword(e.target.value)} className="w-full rounded-xl bg-white border border-slate-200 py-3 pl-12 pr-12 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 shadow-sm" placeholder="Password" required />
               <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute inset-y-0 right-4 h-full text-slate-400">
                 {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
               </button>
