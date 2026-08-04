@@ -703,6 +703,41 @@ model Wallet {
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
 
+  transactions   Transaction[]
+
+  @@schema("public")
+}
+
+enum TransactionType {
+  DEPOSIT
+  WITHDRAWAL
+  PAYMENT
+  EARNING
+  REFUND
+
+  @@schema("public")
+}
+
+enum TransactionStatus {
+  PENDING
+  SUCCESS
+  FAILED
+
+  @@schema("public")
+}
+
+model Transaction {
+  id             String       @id @default(uuid())
+  walletId       String
+  wallet         Wallet       @relation(fields: [walletId], references: [id])
+  amount         Decimal
+  type           TransactionType
+  status         TransactionStatus @default(PENDING)
+  reference      String       @unique
+  description    String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
   @@schema("public")
 }
 
