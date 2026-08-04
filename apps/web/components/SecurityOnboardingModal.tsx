@@ -15,6 +15,7 @@ export default function SecurityOnboardingModal({ user, onComplete }: Onboarding
   const [errorMsg, setErrorMsg] = useState('');
   
   const [formData, setFormData] = useState({
+    fullName: user?.fullName || '',
     phoneNumber: user?.phoneNumber || '',
     dateOfBirth: user?.dateOfBirth ? new Date(user.dateOfBirth).toISOString().split('T')[0] : '',
     gender: user?.gender || '',
@@ -70,6 +71,23 @@ export default function SecurityOnboardingModal({ user, onComplete }: Onboarding
           <form onSubmit={handleSubmit} className="space-y-6">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               
+              {/* Full Name */}
+              <div className="space-y-2">
+                <label className="text-xs font-bold text-slate-500 uppercase">Full Name *</label>
+                <div className="relative">
+                  <User className="absolute left-4 top-3.5 h-5 w-5 text-slate-400" />
+                  <input
+                    type="text"
+                    name="fullName"
+                    required
+                    value={formData.fullName}
+                    onChange={handleChange}
+                    className="w-full pl-12 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none transition-all"
+                    placeholder="John Doe"
+                  />
+                </div>
+              </div>
+
               {/* Phone Number */}
               <div className="space-y-2">
                 <label className="text-xs font-bold text-slate-500 uppercase">Phone Number *</label>

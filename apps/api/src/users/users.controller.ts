@@ -41,6 +41,7 @@ export class UsersController {
   @UseGuards(SupabaseGuard)
   @Patch('onboard')
   async submitOnboarding(@Req() req, @Body() body: {
+    fullName: string;
     phoneNumber: string;
     dateOfBirth: string;
     gender: string;

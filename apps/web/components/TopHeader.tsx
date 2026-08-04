@@ -5,14 +5,17 @@ import { usePathname } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { Bell, Menu, User } from 'lucide-react';
 import { navigation } from './Sidebar';
+import Image from 'next/image';
+import Link from 'next/link';
 
 interface TopHeaderProps {
   onOpenSidebar: () => void;
   activeMode: 'PASSENGER' | 'DRIVER';
   onToggleMode: (mode: 'PASSENGER' | 'DRIVER') => void;
+  userProfile?: any;
 }
 
-export function TopHeader({ onOpenSidebar, activeMode, onToggleMode }: TopHeaderProps) {
+export function TopHeader({ onOpenSidebar, activeMode, onToggleMode, userProfile }: TopHeaderProps) {
   const pathname = usePathname();
   const title = navigation.find(n => n.href === pathname)?.name || 'Dashboard';
 
@@ -57,9 +60,14 @@ export function TopHeader({ onOpenSidebar, activeMode, onToggleMode }: TopHeader
           <span className="absolute top-1.5 right-1.5 w-2.5 h-2.5 bg-red-500 border-2 border-[#F8FAFC] rounded-full"></span>
         </button>
         
-        <button className="w-11 h-11 rounded-full bg-gradient-to-tr from-blue-100 to-indigo-50 border-2 border-white shadow-sm flex items-center justify-center text-blue-600 hover:shadow-md transition-shadow">
-          <User className="w-5 h-5" />
-        </button>
+        <Link href="/dashboard/profile" className="w-11 h-11 rounded-full bg-gradient-to-tr from-blue-100 to-indigo-50 border-2 border-white shadow-sm flex items-center justify-center text-blue-600 hover:shadow-md transition-shadow relative overflow-hidden group">
+          {userProfile?.profilePictureUrl ? (
+            <Image src={userProfile.profilePictureUrl} alt="Profile" fill className="object-cover" />
+          ) : (
+            <User className="w-5 h-5" />
+          )}
+          <div className="absolute inset-0 bg-slate-900/10 group-hover:bg-slate-900/20 transition-colors" />
+        </Link>
       </div>
     </header>
   );

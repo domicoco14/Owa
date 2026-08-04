@@ -12,7 +12,8 @@ import {
   X, 
   ShieldCheck,
   LogOut,
-  Navigation
+  Navigation,
+  User
 } from 'lucide-react';
 
 import Image from 'next/image';
@@ -23,6 +24,7 @@ export const navigation = [
   { name: 'Start Driving', href: '/dashboard/drive', icon: Car },
   { name: 'My Rides', href: '/dashboard/rides', icon: Car },
   { name: 'Wallet', href: '/dashboard/wallet', icon: Wallet },
+  { name: 'My Profile', href: '/dashboard/profile', icon: User },
   { name: 'Become a Driver', href: '/dashboard/driver-portal', icon: ShieldCheck },
   { name: 'Settings', href: '/dashboard/settings', icon: Settings },
 ];

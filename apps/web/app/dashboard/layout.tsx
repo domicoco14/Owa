@@ -74,6 +74,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           onOpenSidebar={() => setIsSidebarOpen(true)}
           activeMode={activeMode}
           onToggleMode={handleToggleMode}
+          userProfile={userProfile}
         />
 
         {/* PAGE CONTENT */}

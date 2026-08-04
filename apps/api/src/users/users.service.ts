@@ -70,6 +70,7 @@ export class UsersService {
   }
 
   async submitOnboarding(supabaseId: string, data: {
+    fullName: string;
     phoneNumber: string;
     dateOfBirth: string;
     gender: string;
@@ -84,6 +85,7 @@ export class UsersService {
     return this.prisma.user.update({
       where: { supabaseId },
       data: {
+        fullName: data.fullName,
         phoneNumber: data.phoneNumber,
         dateOfBirth: new Date(data.dateOfBirth),
         gender: data.gender,

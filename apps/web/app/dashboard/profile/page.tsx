@@ -1,0 +1,311 @@
+'use client';
+
+import React, { useState, useEffect, useRef } from 'react';
+import { User, Phone, MapPin, Calendar, CheckCircle2, Camera, UploadCloud, Save } from 'lucide-react';
+import { apiFetch } from '../../../../lib/api';
+import Image from 'next/image';
+
+export default function ProfilePage() {
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [successMsg, setSuccessMsg] = useState('');
+  const [errorMsg, setErrorMsg] = useState('');
+  
+  const [formData, setFormData] = useState({
+    fullName: '',
+    phoneNumber: '',
+    dateOfBirth: '',
+    gender: '',
+    emergencyContactName: '',
+    emergencyContactPhone: '',
+    city: '',
+    profilePictureUrl: '',
+  });
+
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const fetchProfile = async () => {
+    try {
+      const data = await apiFetch('/users/me');
+      setFormData({
+        fullName: data.fullName || '',
+        phoneNumber: data.phoneNumber || '',
+        dateOfBirth: data.dateOfBirth ? new Date(data.dateOfBirth).toISOString().split('T')[0] : '',
+        gender: data.gender || '',
+        emergencyContactName: data.emergencyContactName || '',
+        emergencyContactPhone: data.emergencyContactPhone || '',
+        city: data.city || '',
+        profilePictureUrl: data.profilePictureUrl || '',
+      });
+    } catch (err) {
+      console.error('Failed to load profile', err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchProfile();
+  }, []);
+
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+    setFormData({ ...formData, [e.target.name]: e.target.value });
+  };
+
+  // Convert image to Base64 for easy DB storage without an external bucket
+  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (file.size > 2 * 1024 * 1024) {
+      setErrorMsg('Image must be less than 2MB');
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      setFormData({ ...formData, profilePictureUrl: reader.result as string });
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    setSuccessMsg('');
+    setErrorMsg('');
+
+    try {
+      await apiFetch('/users/onboard', {
+        method: 'PATCH',
+        body: JSON.stringify(formData)
+      });
+      setSuccessMsg('Profile updated successfully!');
+      setTimeout(() => setSuccessMsg(''), 3000);
+      
+      // Force a full window reload so the TopHeader picture and name update immediately
+      window.location.reload();
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Failed to update profile');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="flex h-[80vh] items-center justify-center">
+        <div className="w-10 h-10 border-4 border-blue-600/30 border-t-blue-600 rounded-full animate-spin" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="max-w-4xl mx-auto space-y-8 pb-10">
+      <div className="flex items-center justify-between">
+        <h1 className="text-3xl font-black text-slate-900 tracking-tight">My Profile</h1>
+      </div>
+
+      <div className="bg-white rounded-[2rem] border border-slate-100 shadow-xl shadow-slate-200/40 overflow-hidden">
+        
+        {/* Profile Header Background */}
+        <div className="h-48 bg-gradient-to-r from-blue-600 to-indigo-700 relative">
+          <div className="absolute inset-0 opacity-20 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')]" />
+        </div>
+
+        <form onSubmit={handleSubmit} className="px-8 pb-10">
+          
+          {/* Avatar Section */}
+          <div className="relative -mt-24 mb-8 flex justify-center md:justify-start">
+            <div className="relative group cursor-pointer" onClick={() => fileInputRef.current?.click()}>
+              <div className="w-40 h-40 rounded-full border-8 border-white bg-slate-100 overflow-hidden shadow-xl relative">
+                {formData.profilePictureUrl ? (
+                  <Image 
+                    src={formData.profilePictureUrl} 
+                    alt="Profile" 
+                    fill 
+                    className="object-cover"
+                  />
+                ) : (
+                  <div className="w-full h-full flex items-center justify-center text-slate-300">
+                    <User className="w-16 h-16" />
+                  </div>
+                )}
+                
+                {/* Hover Overlay */}
+                <div className="absolute inset-0 bg-slate-900/40 flex flex-col items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                  <Camera className="w-8 h-8 text-white mb-1" />
+                  <span className="text-xs font-bold text-white uppercase tracking-wider">Change Photo</span>
+                </div>
+              </div>
+              <input 
+                type="file" 
+                ref={fileInputRef} 
+                onChange={handleImageUpload} 
+                accept="image/*" 
+                className="hidden" 
+              />
+            </div>
+          </div>
+
+          {/* Form Alerts */}
+          {successMsg && (
+            <div className="mb-6 p-4 bg-emerald-50 text-emerald-700 rounded-2xl flex items-center gap-3 font-bold">
+              <CheckCircle2 className="w-5 h-5" /> {successMsg}
+            </div>
+          )}
+          {errorMsg && (
+            <div className="mb-6 p-4 bg-red-50 text-red-700 rounded-2xl font-bold">
+              {errorMsg}
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+            
+            <div className="space-y-6">
+              <h3 className="text-xl font-black text-slate-900 border-b border-slate-100 pb-2">Personal Details</h3>
+              
+              <div className="space-y-2">
+                <label className="text-xs font-bold text-slate-500 uppercase">Full Name</label>
+                <div className="relative">
+                  <User className="absolute left-4 top-3.5 h-5 w-5 text-slate-400" />
+                  <input
+                    type="text"
+                    name="fullName"
+                    required
+                    value={formData.fullName}
+                    onChange={handleChange}
+                    className="w-full pl-12 pr-4 py-3 bg-slate-50/50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition-all font-semibold"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <label className="text-xs font-bold text-slate-500 uppercase">Phone Number</label>
+                <div className="relative">
+                  <Phone className="absolute left-4 top-3.5 h-5 w-5 text-slate-400" />
+                  <input
+                    type="tel"
+                    name="phoneNumber"
+                    required
+                    value={formData.phoneNumber}
+                    onChange={handleChange}
+                    className="w-full pl-12 pr-4 py-3 bg-slate-50/50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition-all font-semibold"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <label className="text-xs font-bold text-slate-500 uppercase">Home City / Area</label>
+                <div className="relative">
+                  <MapPin className="absolute left-4 top-3.5 h-5 w-5 text-slate-400" />
+                  <input
+                    type="text"
+                    name="city"
+                    required
+                    value={formData.city}
+                    onChange={handleChange}
+                    className="w-full pl-12 pr-4 py-3 bg-slate-50/50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition-all font-semibold"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <label className="text-xs font-bold text-slate-500 uppercase">Gender</label>
+                <select
+                  name="gender"
+                  required
+                  value={formData.gender}
+                  onChange={handleChange}
+                  className="w-full px-4 py-3 bg-slate-50/50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition-all font-semibold"
+                >
+                  <option value="" disabled>Select gender</option>
+                  <option value="Male">Male</option>
+                  <option value="Female">Female</option>
+                  <option value="Prefer not to say">Prefer not to say</option>
+                </select>
+              </div>
+
+              <div className="space-y-2">
+                <label className="text-xs font-bold text-slate-500 uppercase">Date of Birth</label>
+                <div className="relative">
+                  <Calendar className="absolute left-4 top-3.5 h-5 w-5 text-slate-400" />
+                  <input
+                    type="date"
+                    name="dateOfBirth"
+                    required
+                    value={formData.dateOfBirth}
+                    onChange={handleChange}
+                    className="w-full pl-12 pr-4 py-3 bg-slate-50/50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition-all font-semibold"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="space-y-6">
+              <h3 className="text-xl font-black text-slate-900 border-b border-slate-100 pb-2">Emergency Contact</h3>
+              
+              <div className="space-y-2">
+                <label className="text-xs font-bold text-slate-500 uppercase">Contact Name</label>
+                <div className="relative">
+                  <User className="absolute left-4 top-3.5 h-5 w-5 text-slate-400" />
+                  <input
+                    type="text"
+                    name="emergencyContactName"
+                    required
+                    value={formData.emergencyContactName}
+                    onChange={handleChange}
+                    className="w-full pl-12 pr-4 py-3 bg-slate-50/50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition-all font-semibold"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <label className="text-xs font-bold text-slate-500 uppercase">Contact Phone</label>
+                <div className="relative">
+                  <Phone className="absolute left-4 top-3.5 h-5 w-5 text-slate-400" />
+                  <input
+                    type="tel"
+                    name="emergencyContactPhone"
+                    required
+                    value={formData.emergencyContactPhone}
+                    onChange={handleChange}
+                    className="w-full pl-12 pr-4 py-3 bg-slate-50/50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition-all font-semibold"
+                  />
+                </div>
+              </div>
+              
+              <div className="mt-8 p-6 bg-blue-50 rounded-2xl border border-blue-100/50">
+                <ShieldCheck className="w-8 h-8 text-blue-600 mb-3" />
+                <h4 className="font-bold text-slate-900 mb-1">Why do we need this?</h4>
+                <p className="text-sm text-slate-600 leading-relaxed">
+                  Your safety is our top priority. We only contact your emergency contact in the highly unlikely event of a critical issue during a ride.
+                </p>
+              </div>
+            </div>
+            
+          </div>
+
+          <div className="mt-10 pt-6 border-t border-slate-100 flex justify-end">
+            <button
+              type="submit"
+              disabled={saving}
+              className="px-8 py-4 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl shadow-[0_10px_30px_rgba(37,99,235,0.2)] hover:shadow-[0_15px_40px_rgba(37,99,235,0.3)] transition-all flex items-center gap-2"
+            >
+              {saving ? (
+                <>
+                  <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                  Saving...
+                </>
+              ) : (
+                <>
+                  <Save className="w-5 h-5" /> Save Changes
+                </>
+              )}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
