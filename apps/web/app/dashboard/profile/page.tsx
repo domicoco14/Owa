@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
-import { User, Phone, MapPin, Calendar, CheckCircle2, Camera, UploadCloud, Save } from 'lucide-react';
+import { User, Phone, MapPin, Calendar, CheckCircle2, Camera, UploadCloud, Save, ShieldCheck } from 'lucide-react';
 import { apiFetch } from '../../../lib/api';
 import Image from 'next/image';
 
