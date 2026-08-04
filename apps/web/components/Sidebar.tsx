@@ -2,8 +2,9 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
+import { supabase } from '../lib/supabase';
 import { 
   LayoutDashboard, 
   Car, 
@@ -36,6 +37,12 @@ interface SidebarProps {
 
 export function Sidebar({ isOpen, onClose }: SidebarProps) {
   const pathname = usePathname();
+  const router = useRouter();
+
+  const handleSignOut = async () => {
+    await supabase.auth.signOut();
+    router.push('/login');
+  };
 
   return (
     <>
@@ -75,7 +82,10 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
           })}
           
           <div className="pt-2">
-            <button className="flex items-center w-full px-4 py-3.5 text-slate-500 font-semibold rounded-2xl hover:bg-red-50 hover:text-red-600 transition-colors group">
+            <button 
+              onClick={handleSignOut}
+              className="flex items-center w-full px-4 py-3.5 text-slate-500 font-semibold rounded-2xl hover:bg-red-50 hover:text-red-600 transition-colors group"
+            >
               <LogOut className="w-5 h-5 mr-4 text-slate-400 group-hover:text-red-500 transition-colors" />
               Sign out
             </button>
@@ -127,6 +137,19 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
                     {item.name}
                   </Link>
                 ))}
+                
+                <div className="pt-4 mt-4 border-t border-slate-100">
+                  <button 
+                    onClick={() => {
+                      onClose();
+                      handleSignOut();
+                    }}
+                    className="flex items-center w-full px-4 py-3.5 text-slate-500 font-semibold rounded-2xl hover:bg-red-50 hover:text-red-600 transition-colors"
+                  >
+                    <LogOut className="w-5 h-5 mr-4" />
+                    Sign out
+                  </button>
+                </div>
               </nav>
             </motion.aside>
           </>
