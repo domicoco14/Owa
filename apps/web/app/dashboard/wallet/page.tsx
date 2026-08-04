@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Wallet, ArrowUpRight, ArrowDownLeft, Send, CreditCard, Clock, CheckCircle2, ShieldCheck, X } from 'lucide-react';
-import { apiFetch } from '../../../../lib/api';
+import { apiFetch } from '../../../lib/api';
 
 export default function WalletDashboard() {
   const [walletData, setWalletData] = useState<any>(null);
