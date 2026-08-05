@@ -20,6 +20,18 @@ export class UsersController {
     );
   }
 
+  // Diagnostic: test if JWT auth is working on Vercel production
+  @UseGuards(SupabaseGuard)
+  @Get('ping')
+  async ping(@Req() req) {
+    return {
+      status: 'auth_ok',
+      supabaseId: req.user.supabaseId,
+      email: req.user.email,
+      message: 'JWT validated successfully on backend'
+    };
+  }
+
   @UseGuards(SupabaseGuard)
   @Get('me')
   async getCurrentUser(@Req() req) {
