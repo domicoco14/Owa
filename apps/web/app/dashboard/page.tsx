@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { apiFetch } from '../../lib/api';
+import { supabase } from '../../lib/supabase';
 
 export default function DashboardOverview() {
   const [user, setUser] = useState<any>(null);
@@ -22,16 +23,31 @@ export default function DashboardOverview() {
   useEffect(() => {
     async function loadProfile() {
       try {
+        // Try to get full profile from backend
         const data = await apiFetch('/users/me');
         setUser(data);
       } catch (error) {
-        console.error('Failed to load profile', error);
+        console.error('Backend unreachable, falling back to Supabase session:', error);
+        // If backend fails, fall back to Supabase session data directly
+        // This ensures the user's name always shows even if the API is down
+        try {
+          const { data: { session } } = await supabase.auth.getSession();
+          if (session?.user) {
+            setUser({
+              fullName: session.user.user_metadata?.full_name || null,
+              email: session.user.email,
+            });
+          }
+        } catch (sessionErr) {
+          console.error('Session fallback also failed:', sessionErr);
+        }
       } finally {
         setIsLoading(false);
       }
     }
     loadProfile();
   }, []);
+
 
   const recentActivity = [
     { id: 1, type: 'RIDE', from: 'Lekki Phase 1', to: 'Yaba Tech', date: 'Today, 09:42 AM', amount: '-₦4,500', status: 'Completed' },

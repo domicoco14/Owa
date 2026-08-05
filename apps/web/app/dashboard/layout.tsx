@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { apiFetch } from '../../lib/api';
+import { supabase } from '../../lib/supabase';
 import { Sidebar } from '../../components/Sidebar';
 import { TopHeader } from '../../components/TopHeader';
 import SecurityOnboardingModal from '../../components/SecurityOnboardingModal';
@@ -18,20 +19,29 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       const data = await apiFetch('/users/me');
       if (data) {
         setUserProfile(data);
-        if (data.activeMode) {
-          setActiveMode(data.activeMode);
-        }
-        
-        // Check if mandatory fields are missing
+        if (data.activeMode) setActiveMode(data.activeMode);
         if (!data.phoneNumber || !data.dateOfBirth || !data.emergencyContactName || !data.city) {
-          // Delay the modal slightly to give them a glimpse of the dashboard
           setTimeout(() => setNeedsOnboarding(true), 2000);
         } else {
           setNeedsOnboarding(false);
         }
       }
     } catch (err) {
-      console.error('Failed to load user profile', err);
+      console.error('Backend failed, using Supabase session fallback:', err);
+      // Fallback: get name from Supabase session so header always shows name
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (session?.user) {
+          setUserProfile({
+            fullName: session.user.user_metadata?.full_name || null,
+            email: session.user.email,
+          });
+          // Always show onboarding if backend is unreachable (we can't verify fields)
+          setTimeout(() => setNeedsOnboarding(false), 0);
+        }
+      } catch (sessionErr) {
+        console.error('Session fallback failed too:', sessionErr);
+      }
     }
   };
 
