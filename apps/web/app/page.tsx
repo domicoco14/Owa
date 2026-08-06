@@ -77,7 +77,7 @@ export default function Page() {
             <div className="flex-1 flex items-center">
               <Link href="/" className="flex items-center gap-3 group">
                 <div className="relative w-40 h-12 md:w-56 md:h-16">
-                  <Image src="/Shride_logo.png" alt="Shride Logo" fill className="object-contain group-hover:opacity-80 transition-opacity" />
+                  <Image src="/owa-logo.jpeg" alt="Ówà Logo" fill className="object-contain group-hover:opacity-80 transition-opacity" />
                 </div>
               </Link>
             </div>
@@ -157,7 +157,7 @@ export default function Page() {
             </motion.h1>
             
             <motion.p variants={fadeUp} className="text-lg sm:text-xl text-slate-500 mb-10 max-w-lg leading-relaxed font-medium">
-              Shride is the all-in-one mobility platform. Book instant rides, split fares with commuters, or subscribe to scheduled shuttles. Save money, travel safely.
+              Ówà is the all-in-one mobility platform. Book instant rides, split fares with commuters, or subscribe to scheduled shuttles. Save money, travel safely.
             </motion.p>
 
             <motion.div variants={fadeUp} className="flex flex-col sm:flex-row gap-4 w-full sm:w-auto">
@@ -168,7 +168,7 @@ export default function Page() {
                   className="group relative flex w-full items-center justify-center gap-3 px-8 py-4 rounded-full bg-slate-900 text-white font-semibold text-lg overflow-hidden shadow-[0_8px_30px_rgba(15,23,42,0.2)] hover:shadow-[0_12px_40px_rgba(15,23,42,0.3)] transition-shadow"
                 >
                   <div className="absolute inset-0 bg-gradient-to-r from-blue-600 to-indigo-600 opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
-                  <span className="relative z-10">Ride with Shride</span>
+                  <span className="relative z-10">Ride with Ówà</span>
                   <ChevronRight className="relative z-10 w-5 h-5 group-hover:translate-x-1 transition-transform" />
                 </motion.button>
               </Link>
@@ -246,7 +246,7 @@ export default function Page() {
           >
             <motion.h2 variants={fadeUp} className="text-blue-600 font-bold tracking-widest uppercase text-xs mb-4">4-in-1 Ecosystem</motion.h2>
             <motion.h3 variants={fadeUp} className="text-4xl md:text-5xl font-black text-slate-900 tracking-tighter mb-6">Choose how you move.</motion.h3>
-            <motion.p variants={fadeUp} className="text-lg text-slate-500 font-medium">Why download four different apps when Shride gives you the power to choose exactly how you travel, every single day.</motion.p>
+            <motion.p variants={fadeUp} className="text-lg text-slate-500 font-medium">Why download four different apps when Ówà gives you the power to choose exactly how you travel, every single day.</motion.p>
           </motion.div>
 
           {/* Interactive Ecosystem Grid */}
@@ -283,7 +283,7 @@ export default function Page() {
           >
             <motion.h2 variants={fadeUp} className="text-indigo-600 font-bold tracking-widest uppercase text-xs mb-4">Driver Ecosystem</motion.h2>
             <motion.h3 variants={fadeUp} className="text-4xl md:text-5xl font-black text-slate-900 tracking-tighter mb-6">Drive on your terms.</motion.h3>
-            <motion.p variants={fadeUp} className="text-lg text-slate-500 font-medium">Whether you're looking for a full-time hustle or just want to cover your daily fuel costs, Shride has a place for you.</motion.p>
+            <motion.p variants={fadeUp} className="text-lg text-slate-500 font-medium">Whether you're looking for a full-time hustle or just want to cover your daily fuel costs, Ówà has a place for you.</motion.p>
           </motion.div>
 
           <div className="grid md:grid-cols-2 gap-8 lg:gap-12 items-stretch max-w-5xl mx-auto">
@@ -296,7 +296,7 @@ export default function Page() {
               <Briefcase className="w-12 h-12 text-blue-400 mb-8" />
               <h4 className="text-2xl md:text-3xl font-black mb-4 tracking-tight">Commercial Drivers</h4>
               <p className="text-slate-400 text-lg mb-8 font-medium leading-relaxed">
-                Make Shride your full-time hustle. Accept instant on-demand rides, enjoy zero hidden fees, and get your earnings delivered via instant escrow payouts.
+                Make Ówà your full-time hustle. Accept instant on-demand rides, enjoy zero hidden fees, and get your earnings delivered via instant escrow payouts.
               </p>
               <ul className="space-y-4 mb-10">
                 {['Earn full-time income', 'Accept instant ride requests', 'Instant bank withdrawals'].map((feature, i) => (
@@ -348,7 +348,7 @@ export default function Page() {
               <div className="space-y-8">
                 {[
                   { title: "Strict Identity Verification", desc: "Every user goes through a comprehensive identity check before they can book or offer a ride. Safety is our foundation." },
-                  { title: "Escrow Wallet System", desc: "Passengers pay upfront. Funds are securely held by Shride and only released to the driver when the trip ends. No cash, no arguments." }
+                  { title: "Escrow Wallet System", desc: "Passengers pay upfront. Funds are securely held by Ówà and only released to the driver when the trip ends. No cash, no arguments." }
                 ].map((feature, i) => (
                   <motion.div variants={fadeUp} key={i} className="flex gap-5 group items-start">
                     <div className="flex-shrink-0 w-12 h-12 rounded-full bg-white/10 border border-white/20 text-blue-400 flex items-center justify-center mt-1 group-hover:bg-blue-600 group-hover:text-white transition-all duration-500">
@@ -382,7 +382,7 @@ export default function Page() {
                   <span className="px-3 py-1 bg-green-500/10 text-green-400 text-xs font-bold uppercase tracking-wider rounded-full border border-green-500/20">Escrow Active</span>
                 </div>
                 
-                <h3 className="text-2xl font-semibold mb-2 text-slate-200">Shride Wallet</h3>
+                <h3 className="text-2xl font-semibold mb-2 text-slate-200">Ówà Wallet</h3>
                 <p className="text-sm text-slate-400 mb-10 font-medium max-w-xs">
                   Your funds are secure. Fares are automatically split and transferred the moment you reach your destination.
                 </p>
@@ -413,12 +413,12 @@ export default function Page() {
         <div className="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-4 gap-12">
           <div className="md:col-span-2">
             <div className="relative w-48 h-16 mb-6">
-              <Image src="/Shride_logo.png" alt="Shride Logo" fill className="object-contain" />
+              <Image src="/owa-logo.jpeg" alt="Ówà Logo" fill className="object-contain" />
             </div>
             <p className="max-w-xs text-sm font-medium leading-relaxed mb-6">
               The all-in-one mobility network. Ride, split, or drive—all on your terms.
             </p>
-            <p className="text-xs font-semibold text-slate-400">© 2026 Shride Technologies.</p>
+            <p className="text-xs font-semibold text-slate-400">© 2026 Ówà Technologies.</p>
           </div>
           
           <div>

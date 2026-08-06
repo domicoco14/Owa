@@ -53,7 +53,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         <div className="h-20 flex items-center px-8 border-b border-slate-800/50">
           <span className="text-xl font-black tracking-tight text-white flex items-center gap-2">
             <ShieldCheck className="w-6 h-6 text-emerald-500" />
-            Shride Admin
+            Ówà Admin
           </span>
         </div>
         

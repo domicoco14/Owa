@@ -73,7 +73,7 @@ export default function DriverPortal() {
           Become a Driver.
         </h2>
         <p className="text-slate-500 font-medium text-lg">
-          We strictly verify all drivers to keep the Shride community safe.
+          We strictly verify all drivers to keep the Ówà community safe.
         </p>
       </div>
 

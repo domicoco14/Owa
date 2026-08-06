@@ -57,7 +57,7 @@ export default function SecurityOnboardingModal({ user, onComplete }: Onboarding
           <ShieldCheck className="absolute top-8 right-8 h-16 w-16 opacity-20" />
           <h2 className="text-3xl font-black mb-2">Complete Your Safety Profile</h2>
           <p className="text-blue-100 font-medium max-w-md">
-            At Shride, safety is our top priority. We need a few more details before you can start booking or driving. This information is kept strictly confidential.
+            At Ówà, safety is our top priority. We need a few more details before you can start booking or driving. This information is kept strictly confidential.
           </p>
         </div>
 

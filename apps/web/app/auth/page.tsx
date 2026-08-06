@@ -104,7 +104,7 @@ function AuthContent() {
           <div className="text-center mb-8">
             <h1 className="text-3xl font-bold text-slate-900">{isRightPanelActive ? 'Create Account' : 'Sign In'}</h1>
             <p className="mt-2 text-sm text-slate-500">
-              {isRightPanelActive ? 'Join Shride today.' : 'Welcome back commuter.'}
+              {isRightPanelActive ? 'Join Ówà today.' : 'Welcome back commuter.'}
             </p>
           </div>
 
@@ -151,7 +151,7 @@ function AuthContent() {
             <motion.div initial="hidden" animate={!isRightPanelActive ? "visible" : "hidden"} variants={formVariants} className="max-w-sm mx-auto w-full bg-white/60 p-8 rounded-[2rem] border border-white/80 shadow-sm backdrop-blur-md">
               <motion.div variants={itemVariants} className="text-center mb-8">
                 <h1 className="text-3xl font-black text-slate-900 mb-2 tracking-tight">Sign in</h1>
-                <p className="text-slate-500 font-medium">Log in to your Shride account</p>
+                <p className="text-slate-500 font-medium">Log in to your Ówà account</p>
               </motion.div>
 
               {errorMsg && !isRightPanelActive && <div className="mb-4 text-xs text-red-600 bg-red-50 p-3 rounded-lg border border-red-100">{errorMsg}</div>}

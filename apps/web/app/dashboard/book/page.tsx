@@ -195,7 +195,7 @@ export default function BookRide() {
                         <Car className="w-6 h-6" />
                       </div>
                       <div className="text-left">
-                        <div className="font-black text-slate-800">Shride Instant</div>
+                        <div className="font-black text-slate-800">Ówà Instant</div>
                         <div className="text-xs font-medium text-slate-500 flex items-center gap-1">
                           <Clock className="w-3 h-3" /> 2 mins away
                         </div>
@@ -218,7 +218,7 @@ export default function BookRide() {
                         <Users className="w-6 h-6" />
                       </div>
                       <div className="text-left">
-                        <div className="font-black text-slate-800">Shride Pool</div>
+                        <div className="font-black text-slate-800">Ówà Pool</div>
                         <div className="text-xs font-medium text-slate-500 flex items-center gap-1">
                           <Navigation className="w-3 h-3" /> Shares route
                         </div>

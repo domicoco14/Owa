@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { GeistSans } from "geist/font/sans";
 
 export const metadata: Metadata = {
-  title: "Shride | Premium Executive Commute",
+  title: "Ówà | Premium Executive Commute",
   description: "The smart, fast, and highly secure way to split rides and commute.",
 };
 

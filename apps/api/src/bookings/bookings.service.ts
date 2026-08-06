@@ -23,14 +23,14 @@ export class BookingsService {
 
       // 1. Find or create a mock driver for the demo
       let mockDriver = await this.prisma.user.findUnique({
-        where: { email: 'mock_driver@shride.app' }
+        where: { email: 'mock_driver@owa.app' }
       });
 
       if (!mockDriver) {
         mockDriver = await this.prisma.user.create({
           data: {
             supabaseId: 'mock_driver_supabase_id_' + Date.now(),
-            email: 'mock_driver@shride.app',
+            email: 'mock_driver@owa.app',
             fullName: 'Michael (Mock Driver)',
             phoneNumber: '+2348000000000',
             city: 'Lagos',
