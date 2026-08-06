@@ -78,10 +78,10 @@ export default function DashboardOverview() {
       {/* Header Section */}
       <motion.div variants={itemVariants} className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div>
-          <h2 className="text-xl md:text-2xl font-black text-slate-800 tracking-tight mb-0.5">
-            Welcome back, {isLoading ? '...' : (user?.fullName?.split(' ')[0] || user?.email?.split('@')[0] || 'User')}
+          <h2 className="text-xl md:text-2xl font-black text-slate-900 tracking-tight mb-0.5 drop-shadow-sm">
+            Welcome back, <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-indigo-600">{isLoading ? '...' : (user?.fullName?.split(' ')[0] || user?.email?.split('@')[0] || 'User')}</span>
           </h2>
-          <p className="text-slate-500 font-medium text-xs md:text-sm">
+          <p className="text-slate-500 font-medium text-xs md:text-sm tracking-tight">
             Here's what is happening with your account today.
           </p>
         </div>
@@ -100,9 +100,20 @@ export default function DashboardOverview() {
       <motion.div variants={itemVariants} className="grid grid-cols-1 lg:grid-cols-2 gap-3 md:gap-4">
         
         {/* Main Wallet Card */}
-        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-700 p-4 md:p-5 shadow-[0_10px_25px_rgba(37,99,235,0.15)] text-white group">
-          <div className="absolute top-0 right-0 w-48 h-48 bg-white/10 blur-3xl rounded-full -translate-y-1/2 translate-x-1/3 group-hover:bg-white/20 transition-colors duration-500" />
-          <div className="absolute bottom-0 left-0 w-32 h-32 bg-blue-400/20 blur-2xl rounded-full translate-y-1/3 -translate-x-1/4" />
+        <motion.div 
+          whileHover={{ scale: 1.01, translateY: -2 }}
+          transition={{ type: 'spring', stiffness: 400, damping: 30 }}
+          className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-blue-600 via-indigo-600 to-purple-700 p-4 md:p-6 shadow-[0_20px_40px_-10px_rgba(37,99,235,0.4)] text-white group cursor-default border border-white/10"
+        >
+          {/* Animated Noise Texture Overlay */}
+          <div className="absolute inset-0 opacity-[0.03] mix-blend-overlay pointer-events-none" style={{ backgroundImage: 'url("data:image/svg+xml,%3Csvg viewBox=%220 0 200 200%22 xmlns=%22http://www.w3.org/2000/svg%22%3E%3Cfilter id=%22noiseFilter%22%3E%3CfeTurbulence type=%22fractalNoise%22 baseFrequency=%220.65%22 numOctaves=%223%22 stitchTiles=%22stitch%22/%3E%3C/filter%3E%3Crect width=%22100%25%22 height=%22100%25%22 filter=%22url(%23noiseFilter)%22/%3E%3C/svg%3E")' }} />
+          
+          {/* Dynamic Light Beams */}
+          <div className="absolute top-0 right-0 w-64 h-64 bg-white/10 blur-[50px] rounded-full -translate-y-1/2 translate-x-1/3 group-hover:bg-white/20 group-hover:scale-150 transition-all duration-700 ease-out" />
+          <div className="absolute bottom-0 left-0 w-40 h-40 bg-blue-400/30 blur-[40px] rounded-full translate-y-1/3 -translate-x-1/4" />
+          
+          {/* Shimmer Effect */}
+          <div className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/10 to-transparent group-hover:animate-[shimmer_2s_infinite] skew-x-12" />
           
           <div className="relative z-10">
             <div className="flex items-center gap-2 mb-4 md:mb-5">
@@ -126,8 +137,12 @@ export default function DashboardOverview() {
         </div>
 
         {/* Escrow Wallet Card */}
-        <div className="relative overflow-hidden rounded-2xl bg-white border border-slate-200 p-4 md:p-5 shadow-sm group hover:border-blue-200 transition-colors duration-300">
-          <div className="absolute top-0 right-0 w-48 h-48 bg-slate-100/50 blur-3xl rounded-full -translate-y-1/2 translate-x-1/3" />
+        <motion.div 
+          whileHover={{ scale: 1.01, translateY: -2 }}
+          transition={{ type: 'spring', stiffness: 400, damping: 30 }}
+          className="relative overflow-hidden rounded-2xl bg-white/70 backdrop-blur-xl border border-white/60 p-4 md:p-6 shadow-[0_8px_30px_rgba(0,0,0,0.04)] group hover:shadow-[0_20px_40px_-10px_rgba(0,0,0,0.08)] transition-all duration-300"
+        >
+          <div className="absolute top-0 right-0 w-48 h-48 bg-slate-100/50 blur-3xl rounded-full -translate-y-1/2 translate-x-1/3 group-hover:bg-blue-50/50 transition-colors duration-500" />
           
           <div className="relative z-10">
             <div className="flex items-center justify-between mb-4 md:mb-5">
@@ -150,7 +165,7 @@ export default function DashboardOverview() {
               Funds locked for scheduled rides
             </p>
           </div>
-        </div>
+        </motion.div>
       </motion.div>
 
       {/* Grid for Activity and Upsell */}

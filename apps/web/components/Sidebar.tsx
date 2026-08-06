@@ -47,7 +47,7 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
   return (
     <>
       {/* --- SIDEBAR (Desktop) --- */}
-      <aside className="hidden md:flex flex-col w-72 bg-white/60 backdrop-blur-3xl border-r border-white/80 shadow-[10px_0_30px_rgba(8,_112,_184,_0.03)] z-20">
+      <aside className="hidden md:flex flex-col w-72 bg-white/40 backdrop-blur-[40px] border-r border-white/60 shadow-[10px_0_40px_rgba(8,112,184,0.05)] z-20 transition-all">
         <div className="h-32 flex items-center px-6 border-b border-slate-100/50 pt-2">
           <Link href="/dashboard" className="block relative w-64 h-28 -ml-6 hover:opacity-90 transition-opacity">
             <Image 
@@ -69,12 +69,12 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
                 {isActive && (
                   <motion.div 
                     layoutId="activeTab"
-                    className="absolute inset-0 bg-blue-50/80 rounded-2xl border border-blue-100/50"
-                    transition={{ type: "spring", stiffness: 300, damping: 30 }}
+                    className="absolute inset-0 bg-white shadow-[0_4px_14px_rgba(59,130,246,0.08)] rounded-2xl border border-blue-100/50"
+                    transition={{ type: "spring", stiffness: 400, damping: 30 }}
                   />
                 )}
-                <div className={`relative flex items-center px-4 py-3.5 rounded-2xl transition-all duration-200 ${isActive ? 'text-blue-600 font-bold' : 'text-slate-500 font-semibold hover:text-slate-700 hover:bg-slate-50/50'}`}>
-                  <item.icon className={`w-5 h-5 mr-4 ${isActive ? 'text-blue-600' : 'text-slate-400'}`} />
+                <div className={`relative flex items-center px-4 py-3.5 rounded-2xl transition-all duration-300 ${isActive ? 'text-blue-600 font-bold' : 'text-slate-500 font-semibold hover:text-slate-800 hover:bg-white/50'}`}>
+                  <item.icon className={`w-5 h-5 mr-4 transition-colors duration-300 ${isActive ? 'text-blue-600' : 'text-slate-400 group-hover:text-slate-600'}`} />
                   {item.name}
                 </div>
               </Link>
@@ -105,11 +105,11 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
               className="fixed inset-0 bg-slate-900/20 backdrop-blur-sm z-40 md:hidden"
             />
             <motion.aside 
-              initial={{ x: '-100%' }}
-              animate={{ x: 0 }}
-              exit={{ x: '-100%' }}
-              transition={{ type: "spring", bounce: 0, duration: 0.4 }}
-              className="fixed inset-y-0 left-0 w-72 bg-white/90 backdrop-blur-3xl shadow-2xl z-50 flex flex-col md:hidden border-r border-white"
+              initial={{ x: '-100%', opacity: 0.5 }}
+              animate={{ x: 0, opacity: 1 }}
+              exit={{ x: '-100%', opacity: 0.5 }}
+              transition={{ type: "spring", stiffness: 400, damping: 40 }}
+              className="fixed inset-y-0 left-0 w-72 bg-white/70 backdrop-blur-[40px] shadow-2xl z-50 flex flex-col md:hidden border-r border-white/60"
             >
               <div className="h-32 flex items-center justify-between px-4 border-b border-slate-100">
                 <Link href="/dashboard" className="block relative w-56 h-24 -ml-4" onClick={onClose}>

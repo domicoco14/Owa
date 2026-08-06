@@ -147,37 +147,39 @@ export default function Page() {
             initial="hidden"
             animate="visible"
             variants={staggerContainer}
-            className="flex flex-col items-center lg:items-start text-center lg:text-left"
+            className="flex flex-col items-center lg:items-start text-center lg:text-left z-10"
           >
-            <motion.h1 variants={fadeUp} className="text-5xl sm:text-6xl md:text-7xl lg:text-[5.5rem] font-black leading-[1.05] tracking-tighter text-slate-900 mb-6">
+            <motion.h1 variants={fadeUp} className="text-5xl sm:text-6xl md:text-7xl lg:text-[6rem] font-black leading-[1.02] tracking-[-0.04em] text-slate-900 mb-6 drop-shadow-sm">
               One app. <br className="hidden lg:block" />
-              <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-indigo-500 pb-2">
+              <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 via-indigo-500 to-purple-600 pb-2 drop-shadow-md">
                 Every way to move.
               </span>
             </motion.h1>
             
-            <motion.p variants={fadeUp} className="text-lg sm:text-xl text-slate-500 mb-10 max-w-lg leading-relaxed font-medium">
+            <motion.p variants={fadeUp} className="text-lg sm:text-xl text-slate-600 mb-10 max-w-lg leading-relaxed font-medium tracking-tight">
               Ówà is the all-in-one mobility platform. Book instant rides, split fares with commuters, or subscribe to scheduled shuttles. Save money, travel safely.
             </motion.p>
 
             <motion.div variants={fadeUp} className="flex flex-col sm:flex-row gap-4 w-full sm:w-auto">
-              <Link href="/auth?mode=signup" className="w-full sm:w-auto">
-                <motion.button 
-                  whileHover={{ scale: 1.02 }}
-                  whileTap={{ scale: 0.98 }}
-                  className="group relative flex w-full items-center justify-center gap-3 px-8 py-4 rounded-full bg-slate-900 text-white font-semibold text-lg overflow-hidden shadow-[0_8px_30px_rgba(15,23,42,0.2)] hover:shadow-[0_12px_40px_rgba(15,23,42,0.3)] transition-shadow"
-                >
-                  <div className="absolute inset-0 bg-gradient-to-r from-blue-600 to-indigo-600 opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
-                  <span className="relative z-10">Ride with Ówà</span>
-                  <ChevronRight className="relative z-10 w-5 h-5 group-hover:translate-x-1 transition-transform" />
-                </motion.button>
+              <Link href="/auth?mode=signup" className="w-full sm:w-auto group">
+                <div className="relative inline-block w-full rounded-full p-[2px] overflow-hidden">
+                  <span className="absolute inset-[-1000%] animate-[spin_3s_linear_infinite] bg-[conic-gradient(from_90deg_at_50%_50%,#E2CBFF_0%,#393BB2_50%,#E2CBFF_100%)] group-hover:bg-[conic-gradient(from_90deg_at_50%_50%,#6366f1_0%,#3b82f6_50%,#6366f1_100%)] transition-colors duration-500" />
+                  <motion.button 
+                    whileHover={{ scale: 1.02 }}
+                    whileTap={{ scale: 0.98 }}
+                    className="relative flex w-full h-full items-center justify-center gap-3 px-8 py-4 rounded-full bg-slate-900 text-white font-semibold text-lg overflow-hidden backdrop-blur-3xl transition-shadow"
+                  >
+                    <span className="relative z-10">Ride with Ówà</span>
+                    <ChevronRight className="relative z-10 w-5 h-5 group-hover:translate-x-1 transition-transform" />
+                  </motion.button>
+                </div>
               </Link>
               
               <Link href="/auth?mode=signup" className="w-full sm:w-auto">
                 <motion.button 
                   whileHover={{ scale: 1.02 }}
                   whileTap={{ scale: 0.98 }}
-                  className="w-full px-8 py-4 rounded-full bg-white/50 backdrop-blur-sm border border-blue-200 text-blue-600 font-bold text-lg hover:bg-white hover:border-blue-300 hover:shadow-[0_8px_30px_rgba(59,130,246,0.12)] transition-all flex items-center justify-center"
+                  className="w-full px-8 py-4 rounded-full bg-white/40 backdrop-blur-xl border border-white shadow-[0_8px_30px_rgba(59,130,246,0.08)] text-slate-800 font-bold text-lg hover:bg-white hover:shadow-[0_8px_30px_rgba(59,130,246,0.15)] hover:border-blue-100 transition-all flex items-center justify-center"
                 >
                   Drive & Earn
                 </motion.button>
@@ -193,17 +195,21 @@ export default function Page() {
             className="relative h-[450px] sm:h-[550px] lg:h-[700px] flex items-center justify-center perspective-1000"
           >
             {/* Ambient Glow behind image */}
-            <div className="absolute inset-0 bg-gradient-to-tr from-blue-400/20 to-indigo-400/20 rounded-full blur-[80px]" />
+            <div className="absolute inset-0 bg-gradient-to-tr from-blue-500/30 via-indigo-400/20 to-purple-500/30 rounded-full blur-[100px] animate-pulse duration-1000" />
 
             {/* Main Glass Card */}
             <motion.div 
-              style={{ rotateY: useTransform(scrollYProgress, [0, 1], [0, -15]), rotateX: useTransform(scrollYProgress, [0, 1], [0, 10]) }}
-              className="relative w-full max-w-[340px] sm:max-w-md aspect-[4/5] rounded-[2.5rem] bg-white/30 backdrop-blur-3xl border border-white/60 shadow-[0_24px_80px_-12px_rgba(0,0,0,0.1)] p-4 overflow-visible transform-style-3d"
+              whileHover={{ rotateY: -10, rotateX: 5, scale: 1.02, transition: { type: 'spring', stiffness: 300, damping: 20 } }}
+              style={{ rotateY: useTransform(scrollYProgress, [0, 1], [0, -25]), rotateX: useTransform(scrollYProgress, [0, 1], [0, 15]) }}
+              className="relative w-full max-w-[340px] sm:max-w-md aspect-[4/5] rounded-[2.5rem] bg-white/20 backdrop-blur-3xl border border-white/60 shadow-[0_30px_100px_-20px_rgba(37,99,235,0.2)] p-4 overflow-visible transform-style-3d group cursor-pointer"
             >
+               {/* Inner Highlight for Glass Edge */}
+               <div className="absolute inset-0 rounded-[2.5rem] border-[1.5px] border-white/50 pointer-events-none mix-blend-overlay" />
+               
                {/* Internal Image */}
-               <div className="relative w-full h-full rounded-[2rem] overflow-hidden bg-slate-100">
-                  <Image src="/commuter.png" alt="Commuter" fill className="object-cover object-[center_20%] scale-105" />
-                  <div className="absolute inset-0 bg-gradient-to-t from-slate-900/60 via-slate-900/0 to-slate-900/0" />
+               <div className="relative w-full h-full rounded-[2rem] overflow-hidden bg-slate-100 shadow-inner">
+                  <Image src="/commuter.png" alt="Commuter" fill className="object-cover object-[center_20%] scale-105 group-hover:scale-110 transition-transform duration-700 ease-out" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-slate-900/80 via-slate-900/10 to-transparent" />
                </div>
 
                {/* Widget 1: Matched Peer */}
