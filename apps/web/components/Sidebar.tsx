@@ -49,12 +49,12 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
       {/* --- SIDEBAR (Desktop) --- */}
       <aside className="hidden md:flex flex-col w-72 bg-white/60 backdrop-blur-3xl border-r border-white/80 shadow-[10px_0_30px_rgba(8,_112,_184,_0.03)] z-20">
         <div className="h-32 flex items-center px-6 border-b border-slate-100/50 pt-2">
-          <Link href="/dashboard" className="block relative w-56 h-24 -ml-4 hover:opacity-90 transition-opacity">
+          <Link href="/dashboard" className="block relative w-64 h-28 -ml-6 hover:opacity-90 transition-opacity">
             <Image 
               src="/owa-logo-real.png" 
               alt="Ówà Logo" 
               fill 
-              sizes="224px"
+              sizes="256px"
               className="object-contain object-left" 
               priority
             />
@@ -111,13 +111,13 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
               transition={{ type: "spring", bounce: 0, duration: 0.4 }}
               className="fixed inset-y-0 left-0 w-72 bg-white/90 backdrop-blur-3xl shadow-2xl z-50 flex flex-col md:hidden border-r border-white"
             >
-              <div className="h-28 flex items-center justify-between px-4 border-b border-slate-100">
-                <Link href="/dashboard" className="block relative w-48 h-20 -ml-2" onClick={onClose}>
+              <div className="h-32 flex items-center justify-between px-4 border-b border-slate-100">
+                <Link href="/dashboard" className="block relative w-56 h-24 -ml-4" onClick={onClose}>
                   <Image 
                     src="/owa-logo-real.png" 
                     alt="Ówà Logo" 
                     fill 
-                    sizes="192px"
+                    sizes="224px"
                     className="object-contain object-left" 
                   />
                 </Link>

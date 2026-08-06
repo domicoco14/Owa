@@ -76,8 +76,8 @@ export default function Page() {
           <div className="h-16 md:h-[72px] bg-white/70 backdrop-blur-2xl border border-white/40 shadow-[0_8px_30px_rgba(0,0,0,0.04)] rounded-full flex items-center px-4 md:px-8 transition-all duration-300 relative">
             <div className="flex-1 flex items-center">
               <Link href="/" className="flex items-center gap-3 group">
-                <div className="relative w-40 h-12 md:w-56 md:h-16">
-                  <Image src="/owa-logo-real.png" alt="Ówà Logo" fill className="object-contain group-hover:opacity-80 transition-opacity" />
+                <div className="relative w-48 h-16 md:w-72 md:h-20 -ml-2">
+                  <Image src="/owa-logo-real.png" alt="Ówà Logo" fill className="object-contain object-left group-hover:opacity-80 transition-opacity" />
                 </div>
               </Link>
             </div>
