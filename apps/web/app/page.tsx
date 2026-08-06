@@ -77,7 +77,7 @@ export default function Page() {
             <div className="flex-1 flex items-center">
               <Link href="/" className="flex items-center gap-3 group">
                 <div className="relative w-40 h-12 md:w-56 md:h-16">
-                  <Image src="/owa-logo.jpeg" alt="Ówà Logo" fill className="object-contain group-hover:opacity-80 transition-opacity" />
+                  <Image src="/owa-logo-real.png" alt="Ówà Logo" fill className="object-contain group-hover:opacity-80 transition-opacity" />
                 </div>
               </Link>
             </div>
@@ -413,7 +413,7 @@ export default function Page() {
         <div className="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-4 gap-12">
           <div className="md:col-span-2">
             <div className="relative w-48 h-16 mb-6">
-              <Image src="/owa-logo.jpeg" alt="Ówà Logo" fill className="object-contain" />
+              <Image src="/owa-logo-real.png" alt="Ówà Logo" fill className="object-contain" />
             </div>
             <p className="max-w-xs text-sm font-medium leading-relaxed mb-6">
               The all-in-one mobility network. Ride, split, or drive—all on your terms.

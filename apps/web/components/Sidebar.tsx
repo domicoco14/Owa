@@ -51,7 +51,7 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
         <div className="h-32 flex items-center px-6 border-b border-slate-100/50 pt-2">
           <Link href="/dashboard" className="block relative w-56 h-24 -ml-4 hover:opacity-90 transition-opacity">
             <Image 
-              src="/owa-logo.jpeg" 
+              src="/owa-logo-real.png" 
               alt="Ówà Logo" 
               fill 
               sizes="224px"
@@ -114,7 +114,7 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
               <div className="h-28 flex items-center justify-between px-4 border-b border-slate-100">
                 <Link href="/dashboard" className="block relative w-48 h-20 -ml-2" onClick={onClose}>
                   <Image 
-                    src="/owa-logo.jpeg" 
+                    src="/owa-logo-real.png" 
                     alt="Ówà Logo" 
                     fill 
                     sizes="192px"
