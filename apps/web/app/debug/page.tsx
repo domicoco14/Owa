@@ -1,8 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { supabase } from '../../../lib/supabase';
-import { apiFetch } from '../../../lib/api';
+import { supabase } from '../../lib/supabase';
+import { apiFetch } from '../../lib/api';
 
 export default function DebugPage() {
   const [results, setResults] = useState<any>(null);
