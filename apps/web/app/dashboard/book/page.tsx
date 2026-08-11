@@ -1,57 +1,264 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { MapPin, Search, Navigation, Clock, Car, Users, ArrowRight, ChevronDown } from 'lucide-react';
-import Link from 'next/link';
+import { MapPin, Navigation, Clock, Car, Users, ArrowRight, LocateFixed } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { apiFetch } from '../../../lib/api';
+import { Loader } from '@googlemaps/js-api-loader';
+
+const GOOGLE_MAPS_API_KEY = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || 'AIzaSyAhiKTC-sSl9I-H274jVosqCAfZ8rupVAg';
+
+const mapStyles = [
+  {
+    elementType: "geometry",
+    stylers: [{ color: "#f5f5f5" }]
+  },
+  {
+    elementType: "labels.icon",
+    stylers: [{ visibility: "off" }]
+  },
+  {
+    elementType: "labels.text.fill",
+    stylers: [{ color: "#616161" }]
+  },
+  {
+    elementType: "labels.text.stroke",
+    stylers: [{ color: "#f5f5f5" }]
+  },
+  {
+    featureType: "administrative.land_parcel",
+    elementType: "labels.text.fill",
+    stylers: [{ color: "#bdbdbd" }]
+  },
+  {
+    featureType: "poi",
+    elementType: "geometry",
+    stylers: [{ color: "#eeeeee" }]
+  },
+  {
+    featureType: "poi",
+    elementType: "labels.text.fill",
+    stylers: [{ color: "#757575" }]
+  },
+  {
+    featureType: "road",
+    elementType: "geometry",
+    stylers: [{ color: "#ffffff" }]
+  },
+  {
+    featureType: "road.arterial",
+    elementType: "labels.text.fill",
+    stylers: [{ color: "#757575" }]
+  },
+  {
+    featureType: "road.highway",
+    elementType: "geometry",
+    stylers: [{ color: "#dadada" }]
+  },
+  {
+    featureType: "road.highway",
+    elementType: "labels.text.fill",
+    stylers: [{ color: "#616161" }]
+  },
+  {
+    featureType: "road.local",
+    elementType: "labels.text.fill",
+    stylers: [{ color: "#9e9e9e" }]
+  },
+  {
+    featureType: "transit.line",
+    elementType: "geometry",
+    stylers: [{ color: "#e5e5e5" }]
+  },
+  {
+    featureType: "transit.station",
+    elementType: "geometry",
+    stylers: [{ color: "#eeeeee" }]
+  },
+  {
+    featureType: "water",
+    elementType: "geometry",
+    stylers: [{ color: "#c9c9c9" }]
+  },
+  {
+    featureType: "water",
+    elementType: "labels.text.fill",
+    stylers: [{ color: "#9e9e9e" }]
+  }
+];
 
 export default function BookRide() {
   const router = useRouter();
+  const mapRef = useRef<HTMLDivElement>(null);
+  const pickupInputRef = useRef<HTMLInputElement>(null);
+  const dropoffInputRef = useRef<HTMLInputElement>(null);
+
+  const [map, setMap] = useState<google.maps.Map | null>(null);
+  const [directionsRenderer, setDirectionsRenderer] = useState<google.maps.DirectionsRenderer | null>(null);
+
   const [pickup, setPickup] = useState('');
   const [dropoff, setDropoff] = useState('');
-  const [showOptions, setShowOptions] = useState(false);
+  const [pickupLocation, setPickupLocation] = useState<google.maps.LatLngLiteral | null>(null);
+  const [dropoffLocation, setDropoffLocation] = useState<google.maps.LatLngLiteral | null>(null);
+
+  const [routeInfo, setRouteInfo] = useState<{ distanceText: string; durationText: string; distanceValue: number } | null>(null);
   const [selectedRide, setSelectedRide] = useState<'INSTANT' | 'CARPOOL' | null>(null);
+
   const [isSearching, setIsSearching] = useState(false);
   const [isDetecting, setIsDetecting] = useState(false);
-
+  const [isMapLoaded, setIsMapLoaded] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
-  // Auto-detect location on mount
-  React.useEffect(() => {
-    if (typeof window !== 'undefined' && navigator.geolocation) {
+  // Default Center: Lagos, Nigeria
+  const defaultCenter = { lat: 6.5244, lng: 3.3792 };
+
+  // 1. Initialize Google Maps & Autocomplete
+  useEffect(() => {
+    const loader = new Loader({
+      apiKey: GOOGLE_MAPS_API_KEY,
+      version: 'weekly',
+      libraries: ['places', 'geometry'],
+    });
+
+    loader.load().then(() => {
+      setIsMapLoaded(true);
+
+      if (mapRef.current) {
+        const googleMap = new google.maps.Map(mapRef.current, {
+          center: defaultCenter,
+          zoom: 13,
+          styles: mapStyles,
+          disableDefaultUI: true,
+          zoomControl: true,
+        });
+
+        const renderer = new google.maps.DirectionsRenderer({
+          map: googleMap,
+          suppressMarkers: false,
+          polylineOptions: {
+            strokeColor: '#2563EB',
+            strokeWeight: 5,
+            strokeOpacity: 0.8,
+          },
+        });
+
+        setMap(googleMap);
+        setDirectionsRenderer(renderer);
+
+        // Pickup Autocomplete
+        if (pickupInputRef.current) {
+          const pickupAutocomplete = new google.maps.places.Autocomplete(pickupInputRef.current, {
+            componentRestrictions: { country: 'ng' },
+            fields: ['formatted_address', 'geometry'],
+          });
+
+          pickupAutocomplete.addListener('place_changed', () => {
+            const place = pickupAutocomplete.getPlace();
+            if (place.geometry && place.geometry.location) {
+              const loc = { lat: place.geometry.location.lat(), lng: place.geometry.location.lng() };
+              setPickup(place.formatted_address || '');
+              setPickupLocation(loc);
+            }
+          });
+        }
+
+        // Dropoff Autocomplete
+        if (dropoffInputRef.current) {
+          const dropoffAutocomplete = new google.maps.places.Autocomplete(dropoffInputRef.current, {
+            componentRestrictions: { country: 'ng' },
+            fields: ['formatted_address', 'geometry'],
+          });
+
+          dropoffAutocomplete.addListener('place_changed', () => {
+            const place = dropoffAutocomplete.getPlace();
+            if (place.geometry && place.geometry.location) {
+              const loc = { lat: place.geometry.location.lat(), lng: place.geometry.location.lng() };
+              setDropoff(place.formatted_address || '');
+              setDropoffLocation(loc);
+            }
+          });
+        }
+      }
+    }).catch(err => {
+      console.error('Failed to load Google Maps JS API:', err);
+    });
+  }, []);
+
+  // 2. Auto-detect user current location
+  const handleDetectLocation = () => {
+    if (typeof window !== 'undefined' && navigator.geolocation && map) {
       setIsDetecting(true);
       navigator.geolocation.getCurrentPosition(
-        async (position) => {
-          try {
-            const { latitude, longitude } = position.coords;
-            const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${latitude}&lon=${longitude}`);
-            const data = await res.json();
-            
-            const address = data.address;
-            const locationName = address.road 
-              ? `${address.road}, ${address.city || address.town || address.state}` 
-              : data.display_name.split(',').slice(0, 2).join(', ');
-            
-            setPickup(locationName);
-          } catch (err) {
-            console.error('Failed to reverse geocode', err);
-            setPickup('Current Location');
-          } finally {
+        (position) => {
+          const loc = { lat: position.coords.latitude, lng: position.coords.longitude };
+          const geocoder = new google.maps.Geocoder();
+          geocoder.geocode({ location: loc }, (results, status) => {
+            if (status === 'OK' && results?.[0]) {
+              setPickup(results[0].formatted_address);
+              setPickupLocation(loc);
+              map.panTo(loc);
+              map.setZoom(15);
+            } else {
+              setPickup(`${loc.lat.toFixed(4)}, ${loc.lng.toFixed(4)}`);
+              setPickupLocation(loc);
+            }
             setIsDetecting(false);
-          }
+          });
         },
         (err) => {
-          console.warn('Geolocation denied or failed', err);
+          console.warn('Geolocation failed:', err);
           setIsDetecting(false);
         },
         { enableHighAccuracy: true, timeout: 10000 }
       );
     }
-  }, []);
+  };
 
-  // Call the backend to create the ride
+  // Run location detection on load if map ready
+  useEffect(() => {
+    if (map) {
+      handleDetectLocation();
+    }
+  }, [map]);
+
+  // 3. Calculate Route & Fares when Pickup and Dropoff are set
+  useEffect(() => {
+    if (pickupLocation && dropoffLocation && directionsRenderer) {
+      const directionsService = new google.maps.DirectionsService();
+
+      directionsService.route(
+        {
+          origin: pickupLocation,
+          destination: dropoffLocation,
+          travelMode: google.maps.TravelMode.DRIVING,
+        },
+        (result, status) => {
+          if (status === 'OK' && result) {
+            directionsRenderer.setDirections(result);
+
+            const leg = result.routes[0].legs[0];
+            if (leg && leg.distance && leg.duration) {
+              setRouteInfo({
+                distanceText: leg.distance.text,
+                durationText: leg.duration.text,
+                distanceValue: leg.distance.value / 1000, // km
+              });
+            }
+          } else {
+            console.error('Directions request failed:', status);
+            setErrorMsg('Could not calculate route between these locations.');
+          }
+        }
+      );
+    }
+  }, [pickupLocation, dropoffLocation, directionsRenderer]);
+
+  // Dynamic Fare Formulas
+  const instantFare = routeInfo ? Math.round(1000 + (routeInfo.distanceValue * 300)) : 4500;
+  const poolFare = routeInfo ? Math.round(500 + (routeInfo.distanceValue * 100)) : 1200;
+
+  // Confirm booking
   const handleConfirm = async () => {
     if (!pickup || !dropoff || !selectedRide) return;
     setIsSearching(true);
@@ -62,10 +269,12 @@ export default function BookRide() {
         body: JSON.stringify({
           pickup,
           dropoff,
-          rideType: selectedRide
+          rideType: selectedRide,
+          fare: selectedRide === 'INSTANT' ? instantFare : poolFare,
+          distance: routeInfo?.distanceText || 'N/A',
+          duration: routeInfo?.durationText || 'N/A',
         })
       });
-      // Redirect to active rides
       router.push('/dashboard/rides');
     } catch (err: any) {
       setErrorMsg(err.message || 'Failed to book ride');
@@ -73,55 +282,20 @@ export default function BookRide() {
     }
   };
 
-  // Trigger options when both fields have some text
-  const handleDropoffChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setDropoff(e.target.value);
-    if (e.target.value.length > 2 && pickup.length > 2) {
-      setShowOptions(true);
-    }
-  };
-
   return (
     <div className="relative h-[calc(100vh-6rem)] -m-6 md:-m-10 overflow-hidden bg-[#e5e9f0]">
       
-      {/* 1. MOCK MAP BACKGROUND */}
-      {/* This structure makes it incredibly easy to swap out with a <GoogleMap> or <MapboxMap> component later */}
-      <div className="absolute inset-0 z-0 flex items-center justify-center">
-        {/* Decorative Grid to simulate map tiles */}
-        <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')] opacity-10" />
-        
-        {/* Animated Radar / Ping to make it feel alive */}
-        <div className="relative flex items-center justify-center">
-          <motion.div 
-            animate={{ scale: [1, 2.5, 4], opacity: [0.5, 0.2, 0] }}
-            transition={{ duration: 3, repeat: Infinity, ease: "easeOut" }}
-            className="absolute w-32 h-32 bg-blue-500 rounded-full"
-          />
-          <motion.div 
-            animate={{ scale: [1, 2, 3], opacity: [0.6, 0.3, 0] }}
-            transition={{ duration: 3, delay: 1, repeat: Infinity, ease: "easeOut" }}
-            className="absolute w-24 h-24 bg-blue-500 rounded-full"
-          />
-          <div className="w-6 h-6 bg-blue-600 rounded-full border-4 border-white shadow-xl z-10" />
-          
-          {/* Mock Cars nearby */}
-          <motion.div 
-            animate={{ x: [0, 20, 40, 20, 0], y: [0, -10, -20, -10, 0] }}
-            transition={{ duration: 10, repeat: Infinity, ease: "linear" }}
-            className="absolute -top-32 -left-48 w-8 h-8 bg-white rounded-full shadow-lg flex items-center justify-center text-blue-600 border border-slate-100"
-          >
-            <Car className="w-4 h-4" />
-          </motion.div>
-          
-          <motion.div 
-            animate={{ x: [0, -30, -60, -30, 0], y: [0, 40, 20, 40, 0] }}
-            transition={{ duration: 15, repeat: Infinity, ease: "linear", delay: 2 }}
-            className="absolute top-48 right-32 w-8 h-8 bg-white rounded-full shadow-lg flex items-center justify-center text-blue-600 border border-slate-100"
-          >
-            <Car className="w-4 h-4" />
-          </motion.div>
+      {/* 1. LIVE GOOGLE MAP */}
+      <div ref={mapRef} className="absolute inset-0 z-0 w-full h-full" />
+
+      {!isMapLoaded && (
+        <div className="absolute inset-0 z-0 flex items-center justify-center bg-slate-100">
+          <div className="flex flex-col items-center gap-3">
+            <div className="w-10 h-10 border-4 border-blue-600 border-t-transparent rounded-full animate-spin" />
+            <p className="text-sm font-bold text-slate-600">Loading Ówà Maps...</p>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* 2. FOREGROUND FLOATING UI */}
       <div className="relative z-10 h-full w-full max-w-md mx-auto md:ml-10 flex flex-col justify-end md:justify-center p-4 pb-8 md:p-0">
@@ -132,7 +306,15 @@ export default function BookRide() {
           transition={{ type: 'spring', stiffness: 300, damping: 25 }}
           className="bg-white/90 backdrop-blur-3xl shadow-[0_20px_60px_rgba(0,0,0,0.1)] rounded-[2rem] border border-white p-6"
         >
-          <h2 className="text-2xl font-black text-slate-800 mb-6">Where to?</h2>
+          <div className="flex items-center justify-between mb-6">
+            <h2 className="text-2xl font-black text-slate-900">Where to?</h2>
+            {routeInfo && (
+              <span className="text-xs font-bold bg-blue-50 text-blue-600 px-3 py-1 rounded-full border border-blue-100">
+                {routeInfo.distanceText} • {routeInfo.durationText}
+              </span>
+            )}
+          </div>
+
           {errorMsg && <div className="mb-4 text-xs text-red-600 bg-red-50 p-3 rounded-lg border border-red-100">{errorMsg}</div>}
 
           {/* Location Inputs */}
@@ -147,13 +329,21 @@ export default function BookRide() {
                 <div className="w-3 h-3 rounded-full bg-blue-600 border-2 border-white shadow-sm" />
               </div>
               <input 
+                ref={pickupInputRef}
                 type="text" 
-                placeholder={isDetecting ? 'Detecting your location...' : 'Current Location'}
+                placeholder={isDetecting ? 'Detecting your location...' : 'Enter pickup location'}
                 value={pickup}
                 onChange={(e) => setPickup(e.target.value)}
-                className="w-full bg-transparent border-none focus:ring-0 text-slate-800 font-bold placeholder:font-medium placeholder:text-slate-400 py-2 pr-4 outline-none"
-                disabled={isDetecting}
+                className="w-full bg-transparent border-none focus:ring-0 text-slate-800 font-bold placeholder:font-medium placeholder:text-slate-400 py-2 pr-10 outline-none"
               />
+              <button 
+                type="button"
+                onClick={handleDetectLocation}
+                className="absolute right-3 p-1.5 text-slate-400 hover:text-blue-600 transition-colors"
+                title="Use Current Location"
+              >
+                <LocateFixed className={`w-5 h-5 ${isDetecting ? 'animate-spin text-blue-600' : ''}`} />
+              </button>
             </div>
 
             {/* Dropoff */}
@@ -162,18 +352,19 @@ export default function BookRide() {
                 <MapPin className="w-4 h-4 text-indigo-600" />
               </div>
               <input 
+                ref={dropoffInputRef}
                 type="text" 
                 placeholder="Search destination"
                 value={dropoff}
-                onChange={handleDropoffChange}
+                onChange={(e) => setDropoff(e.target.value)}
                 className="w-full bg-transparent border-none focus:ring-0 text-slate-800 font-bold placeholder:font-medium placeholder:text-slate-400 py-2 pr-4 outline-none"
               />
             </div>
           </div>
 
-          {/* Ride Options (Animated to reveal when typing dropoff) */}
+          {/* Ride Options (Shown when route calculated or dropoff provided) */}
           <AnimatePresence>
-            {showOptions && (
+            {(dropoff.length > 2 || routeInfo) && (
               <motion.div
                 initial={{ height: 0, opacity: 0 }}
                 animate={{ height: 'auto', opacity: 1 }}
@@ -181,7 +372,7 @@ export default function BookRide() {
                 className="overflow-hidden"
               >
                 <div className="pt-6 pb-2 space-y-3">
-                  <h3 className="text-sm font-bold text-slate-400 uppercase tracking-wider mb-2">Suggested Rides</h3>
+                  <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Available Ówà Rides</h3>
                   
                   {/* Instant Ride Option */}
                   <button 
@@ -197,12 +388,12 @@ export default function BookRide() {
                       <div className="text-left">
                         <div className="font-black text-slate-800">Ówà Instant</div>
                         <div className="text-xs font-medium text-slate-500 flex items-center gap-1">
-                          <Clock className="w-3 h-3" /> 2 mins away
+                          <Clock className="w-3 h-3" /> {routeInfo ? routeInfo.durationText : '2 mins away'}
                         </div>
                       </div>
                     </div>
                     <div className="text-right">
-                      <div className="font-black text-slate-800 text-lg">₦4,500</div>
+                      <div className="font-black text-slate-800 text-lg">₦{instantFare.toLocaleString()}</div>
                     </div>
                   </button>
 
@@ -225,7 +416,7 @@ export default function BookRide() {
                       </div>
                     </div>
                     <div className="text-right">
-                      <div className="font-black text-slate-800 text-lg">₦1,200</div>
+                      <div className="font-black text-slate-800 text-lg">₦{poolFare.toLocaleString()}</div>
                     </div>
                   </button>
 
