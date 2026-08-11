@@ -134,7 +134,7 @@ export default function DashboardOverview() {
               Ready for your next trip
             </p>
           </div>
-        </div>
+        </motion.div>
 
         {/* Escrow Wallet Card */}
         <motion.div 
