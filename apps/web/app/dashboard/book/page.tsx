@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { MapPin, Navigation, Clock, Car, Users, ArrowRight, LocateFixed } from 'lucide-react';
+import { MapPin, Navigation, Clock, Car, Users, ArrowRight, LocateFixed, AlertTriangle } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { apiFetch } from '../../../lib/api';
 import { Loader } from '@googlemaps/js-api-loader';
@@ -10,82 +10,12 @@ import { Loader } from '@googlemaps/js-api-loader';
 const GOOGLE_MAPS_API_KEY = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || 'AIzaSyAhiKTC-sSl9I-H274jVosqCAfZ8rupVAg';
 
 const mapStyles = [
-  {
-    elementType: "geometry",
-    stylers: [{ color: "#f5f5f5" }]
-  },
-  {
-    elementType: "labels.icon",
-    stylers: [{ visibility: "off" }]
-  },
-  {
-    elementType: "labels.text.fill",
-    stylers: [{ color: "#616161" }]
-  },
-  {
-    elementType: "labels.text.stroke",
-    stylers: [{ color: "#f5f5f5" }]
-  },
-  {
-    featureType: "administrative.land_parcel",
-    elementType: "labels.text.fill",
-    stylers: [{ color: "#bdbdbd" }]
-  },
-  {
-    featureType: "poi",
-    elementType: "geometry",
-    stylers: [{ color: "#eeeeee" }]
-  },
-  {
-    featureType: "poi",
-    elementType: "labels.text.fill",
-    stylers: [{ color: "#757575" }]
-  },
-  {
-    featureType: "road",
-    elementType: "geometry",
-    stylers: [{ color: "#ffffff" }]
-  },
-  {
-    featureType: "road.arterial",
-    elementType: "labels.text.fill",
-    stylers: [{ color: "#757575" }]
-  },
-  {
-    featureType: "road.highway",
-    elementType: "geometry",
-    stylers: [{ color: "#dadada" }]
-  },
-  {
-    featureType: "road.highway",
-    elementType: "labels.text.fill",
-    stylers: [{ color: "#616161" }]
-  },
-  {
-    featureType: "road.local",
-    elementType: "labels.text.fill",
-    stylers: [{ color: "#9e9e9e" }]
-  },
-  {
-    featureType: "transit.line",
-    elementType: "geometry",
-    stylers: [{ color: "#e5e5e5" }]
-  },
-  {
-    featureType: "transit.station",
-    elementType: "geometry",
-    stylers: [{ color: "#eeeeee" }]
-  },
-  {
-    featureType: "water",
-    elementType: "geometry",
-    stylers: [{ color: "#c9c9c9" }]
-  },
-  {
-    featureType: "water",
-    elementType: "labels.text.fill",
-    stylers: [{ color: "#9e9e9e" }]
-  }
+  { elementType: "geometry", stylers: [{ color: "#f5f5f5" }] },
+  { elementType: "labels.icon", stylers: [{ visibility: "off" }] },
+  { elementType: "labels.text.fill", stylers: [{ color: "#616161" }] },
+  { elementType: "labels.text.stroke", stylers: [{ color: "#f5f5f5" }] },
+  { featureType: "road", elementType: "geometry", stylers: [{ color: "#ffffff" }] },
+  { featureType: "water", elementType: "geometry", stylers: [{ color: "#c9c9c9" }] }
 ];
 
 export default function BookRide() {
@@ -94,13 +24,13 @@ export default function BookRide() {
   const pickupInputRef = useRef<HTMLInputElement>(null);
   const dropoffInputRef = useRef<HTMLInputElement>(null);
 
-  const [map, setMap] = useState<google.maps.Map | null>(null);
-  const [directionsRenderer, setDirectionsRenderer] = useState<google.maps.DirectionsRenderer | null>(null);
+  const [map, setMap] = useState<any>(null);
+  const [directionsRenderer, setDirectionsRenderer] = useState<any>(null);
 
   const [pickup, setPickup] = useState('');
   const [dropoff, setDropoff] = useState('');
-  const [pickupLocation, setPickupLocation] = useState<google.maps.LatLngLiteral | null>(null);
-  const [dropoffLocation, setDropoffLocation] = useState<google.maps.LatLngLiteral | null>(null);
+  const [pickupLocation, setPickupLocation] = useState<{ lat: number; lng: number } | null>(null);
+  const [dropoffLocation, setDropoffLocation] = useState<{ lat: number; lng: number } | null>(null);
 
   const [routeInfo, setRouteInfo] = useState<{ distanceText: string; durationText: string; distanceValue: number } | null>(null);
   const [selectedRide, setSelectedRide] = useState<'INSTANT' | 'CARPOOL' | null>(null);
@@ -108,103 +38,123 @@ export default function BookRide() {
   const [isSearching, setIsSearching] = useState(false);
   const [isDetecting, setIsDetecting] = useState(false);
   const [isMapLoaded, setIsMapLoaded] = useState(false);
+  const [mapLoadError, setMapLoadError] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
   // Default Center: Lagos, Nigeria
   const defaultCenter = { lat: 6.5244, lng: 3.3792 };
 
-  // 1. Initialize Google Maps & Autocomplete
+  // 1. Initialize Google Maps & Autocomplete safely
   useEffect(() => {
-    const loader = new Loader({
-      apiKey: GOOGLE_MAPS_API_KEY,
-      version: 'weekly',
-      libraries: ['places', 'geometry'],
-    });
+    let isMounted = true;
+    if (typeof window === 'undefined') return;
 
-    loader.load().then(() => {
-      setIsMapLoaded(true);
+    try {
+      const loader = new Loader({
+        apiKey: GOOGLE_MAPS_API_KEY,
+        version: 'weekly',
+        libraries: ['places', 'geometry'],
+      });
 
-      if (mapRef.current) {
-        const googleMap = new google.maps.Map(mapRef.current, {
-          center: defaultCenter,
-          zoom: 13,
-          styles: mapStyles,
-          disableDefaultUI: true,
-          zoomControl: true,
-        });
+      loader.load().then(() => {
+        if (!isMounted) return;
+        setIsMapLoaded(true);
 
-        const renderer = new google.maps.DirectionsRenderer({
-          map: googleMap,
-          suppressMarkers: false,
-          polylineOptions: {
-            strokeColor: '#2563EB',
-            strokeWeight: 5,
-            strokeOpacity: 0.8,
-          },
-        });
-
-        setMap(googleMap);
-        setDirectionsRenderer(renderer);
-
-        // Pickup Autocomplete
-        if (pickupInputRef.current) {
-          const pickupAutocomplete = new google.maps.places.Autocomplete(pickupInputRef.current, {
-            componentRestrictions: { country: 'ng' },
-            fields: ['formatted_address', 'geometry'],
+        if (mapRef.current && window.google) {
+          const googleMap = new window.google.maps.Map(mapRef.current, {
+            center: defaultCenter,
+            zoom: 13,
+            styles: mapStyles,
+            disableDefaultUI: true,
+            zoomControl: true,
           });
 
-          pickupAutocomplete.addListener('place_changed', () => {
-            const place = pickupAutocomplete.getPlace();
-            if (place.geometry && place.geometry.location) {
-              const loc = { lat: place.geometry.location.lat(), lng: place.geometry.location.lng() };
-              setPickup(place.formatted_address || '');
-              setPickupLocation(loc);
-            }
+          const renderer = new window.google.maps.DirectionsRenderer({
+            map: googleMap,
+            suppressMarkers: false,
+            polylineOptions: {
+              strokeColor: '#2563EB',
+              strokeWeight: 5,
+              strokeOpacity: 0.8,
+            },
           });
+
+          setMap(googleMap);
+          setDirectionsRenderer(renderer);
+
+          // Pickup Autocomplete
+          if (pickupInputRef.current) {
+            const pickupAutocomplete = new window.google.maps.places.Autocomplete(pickupInputRef.current, {
+              componentRestrictions: { country: 'ng' },
+              fields: ['formatted_address', 'geometry'],
+            });
+
+            pickupAutocomplete.addListener('place_changed', () => {
+              const place = pickupAutocomplete.getPlace();
+              if (place.geometry && place.geometry.location) {
+                const loc = { lat: place.geometry.location.lat(), lng: place.geometry.location.lng() };
+                setPickup(place.formatted_address || '');
+                setPickupLocation(loc);
+              }
+            });
+          }
+
+          // Dropoff Autocomplete
+          if (dropoffInputRef.current) {
+            const dropoffAutocomplete = new window.google.maps.places.Autocomplete(dropoffInputRef.current, {
+              componentRestrictions: { country: 'ng' },
+              fields: ['formatted_address', 'geometry'],
+            });
+
+            dropoffAutocomplete.addListener('place_changed', () => {
+              const place = dropoffAutocomplete.getPlace();
+              if (place.geometry && place.geometry.location) {
+                const loc = { lat: place.geometry.location.lat(), lng: place.geometry.location.lng() };
+                setDropoff(place.formatted_address || '');
+                setDropoffLocation(loc);
+              }
+            });
+          }
         }
+      }).catch(err => {
+        console.error('Failed to load Google Maps JS API:', err);
+        if (isMounted) setMapLoadError(true);
+      });
+    } catch (err) {
+      console.error('Error initializing Maps Loader:', err);
+      if (isMounted) setMapLoadError(true);
+    }
 
-        // Dropoff Autocomplete
-        if (dropoffInputRef.current) {
-          const dropoffAutocomplete = new google.maps.places.Autocomplete(dropoffInputRef.current, {
-            componentRestrictions: { country: 'ng' },
-            fields: ['formatted_address', 'geometry'],
-          });
-
-          dropoffAutocomplete.addListener('place_changed', () => {
-            const place = dropoffAutocomplete.getPlace();
-            if (place.geometry && place.geometry.location) {
-              const loc = { lat: place.geometry.location.lat(), lng: place.geometry.location.lng() };
-              setDropoff(place.formatted_address || '');
-              setDropoffLocation(loc);
-            }
-          });
-        }
-      }
-    }).catch(err => {
-      console.error('Failed to load Google Maps JS API:', err);
-    });
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
   // 2. Auto-detect user current location
   const handleDetectLocation = () => {
-    if (typeof window !== 'undefined' && navigator.geolocation && map) {
+    if (typeof window !== 'undefined' && navigator.geolocation && map && window.google) {
       setIsDetecting(true);
       navigator.geolocation.getCurrentPosition(
         (position) => {
-          const loc = { lat: position.coords.latitude, lng: position.coords.longitude };
-          const geocoder = new google.maps.Geocoder();
-          geocoder.geocode({ location: loc }, (results, status) => {
-            if (status === 'OK' && results?.[0]) {
-              setPickup(results[0].formatted_address);
-              setPickupLocation(loc);
-              map.panTo(loc);
-              map.setZoom(15);
-            } else {
-              setPickup(`${loc.lat.toFixed(4)}, ${loc.lng.toFixed(4)}`);
-              setPickupLocation(loc);
-            }
+          try {
+            const loc = { lat: position.coords.latitude, lng: position.coords.longitude };
+            const geocoder = new window.google.maps.Geocoder();
+            geocoder.geocode({ location: loc }, (results: any, status: any) => {
+              if (status === 'OK' && results?.[0]) {
+                setPickup(results[0].formatted_address);
+                setPickupLocation(loc);
+                map.panTo(loc);
+                map.setZoom(15);
+              } else {
+                setPickup(`${loc.lat.toFixed(4)}, ${loc.lng.toFixed(4)}`);
+                setPickupLocation(loc);
+              }
+              setIsDetecting(false);
+            });
+          } catch (err) {
+            console.error('Error during reverse geocoding:', err);
             setIsDetecting(false);
-          });
+          }
         },
         (err) => {
           console.warn('Geolocation failed:', err);
@@ -215,42 +165,46 @@ export default function BookRide() {
     }
   };
 
-  // Run location detection on load if map ready
+  // Run location detection once map is ready
   useEffect(() => {
-    if (map) {
+    if (map && window.google) {
       handleDetectLocation();
     }
   }, [map]);
 
   // 3. Calculate Route & Fares when Pickup and Dropoff are set
   useEffect(() => {
-    if (pickupLocation && dropoffLocation && directionsRenderer) {
-      const directionsService = new google.maps.DirectionsService();
+    if (pickupLocation && dropoffLocation && directionsRenderer && window.google) {
+      try {
+        const directionsService = new window.google.maps.DirectionsService();
 
-      directionsService.route(
-        {
-          origin: pickupLocation,
-          destination: dropoffLocation,
-          travelMode: google.maps.TravelMode.DRIVING,
-        },
-        (result, status) => {
-          if (status === 'OK' && result) {
-            directionsRenderer.setDirections(result);
+        directionsService.route(
+          {
+            origin: pickupLocation,
+            destination: dropoffLocation,
+            travelMode: window.google.maps.TravelMode.DRIVING,
+          },
+          (result: any, status: any) => {
+            if (status === 'OK' && result) {
+              directionsRenderer.setDirections(result);
 
-            const leg = result.routes[0].legs[0];
-            if (leg && leg.distance && leg.duration) {
-              setRouteInfo({
-                distanceText: leg.distance.text,
-                durationText: leg.duration.text,
-                distanceValue: leg.distance.value / 1000, // km
-              });
+              const leg = result.routes[0].legs[0];
+              if (leg && leg.distance && leg.duration) {
+                setRouteInfo({
+                  distanceText: leg.distance.text,
+                  durationText: leg.duration.text,
+                  distanceValue: leg.distance.value / 1000, // km
+                });
+              }
+            } else {
+              console.error('Directions request failed:', status);
+              setErrorMsg('Could not calculate driving route between these locations.');
             }
-          } else {
-            console.error('Directions request failed:', status);
-            setErrorMsg('Could not calculate route between these locations.');
           }
-        }
-      );
+        );
+      } catch (err) {
+        console.error('Error calculating route:', err);
+      }
     }
   }, [pickupLocation, dropoffLocation, directionsRenderer]);
 
@@ -288,11 +242,22 @@ export default function BookRide() {
       {/* 1. LIVE GOOGLE MAP */}
       <div ref={mapRef} className="absolute inset-0 z-0 w-full h-full" />
 
-      {!isMapLoaded && (
+      {/* Fallback loader / error overlay */}
+      {!isMapLoaded && !mapLoadError && (
         <div className="absolute inset-0 z-0 flex items-center justify-center bg-slate-100">
           <div className="flex flex-col items-center gap-3">
             <div className="w-10 h-10 border-4 border-blue-600 border-t-transparent rounded-full animate-spin" />
             <p className="text-sm font-bold text-slate-600">Loading Ówà Maps...</p>
+          </div>
+        </div>
+      )}
+
+      {mapLoadError && (
+        <div className="absolute inset-0 z-0 flex items-center justify-center bg-slate-50 p-4">
+          <div className="flex flex-col items-center text-center gap-3 max-w-sm">
+            <AlertTriangle className="w-10 h-10 text-amber-500" />
+            <p className="text-sm font-bold text-slate-800">Maps Service Unavailable</p>
+            <p className="text-xs text-slate-500">You can still enter locations manually to search for rides.</p>
           </div>
         </div>
       )}
@@ -362,7 +327,7 @@ export default function BookRide() {
             </div>
           </div>
 
-          {/* Ride Options (Shown when route calculated or dropoff provided) */}
+          {/* Ride Options (Shown when dropoff entered or route calculated) */}
           <AnimatePresence>
             {(dropoff.length > 2 || routeInfo) && (
               <motion.div
