@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { MapPin, Navigation, Clock, Car, Users, ArrowRight, LocateFixed, AlertTriangle } from 'lucide-react';
+import { MapPin, Navigation, Clock, Car, Users, ArrowRight, LocateFixed, Search } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { apiFetch } from '../../../lib/api';
 import { Loader } from '@googlemaps/js-api-loader';
@@ -26,6 +26,9 @@ export default function BookRide() {
 
   const [map, setMap] = useState<any>(null);
   const [directionsRenderer, setDirectionsRenderer] = useState<any>(null);
+  const [leafletMap, setLeafletMap] = useState<any>(null);
+  const [leafletMarkers, setLeafletMarkers] = useState<any[]>([]);
+  const [leafletPolyline, setLeafletPolyline] = useState<any>(null);
 
   const [pickup, setPickup] = useState('');
   const [dropoff, setDropoff] = useState('');
@@ -38,16 +41,85 @@ export default function BookRide() {
   const [isSearching, setIsSearching] = useState(false);
   const [isDetecting, setIsDetecting] = useState(false);
   const [isMapLoaded, setIsMapLoaded] = useState(false);
-  const [mapLoadError, setMapLoadError] = useState(false);
+  const [useOsmFallback, setUseOsmFallback] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
   // Default Center: Lagos, Nigeria
   const defaultCenter = { lat: 6.5244, lng: 3.3792 };
 
-  // 1. Initialize Google Maps & Autocomplete safely
+  // 1. Initialize Leaflet (OpenStreetMap + CartoDB) Fallback
+  const initLeafletMap = () => {
+    if (typeof window === 'undefined' || !mapRef.current) return;
+    
+    // Load Leaflet CSS & JS dynamically
+    const loadLeaflet = async () => {
+      if (!(window as any).L) {
+        if (!document.getElementById('leaflet-css')) {
+          const link = document.createElement('link');
+          link.id = 'leaflet-css';
+          link.rel = 'stylesheet';
+          link.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
+          document.head.appendChild(link);
+        }
+
+        await new Promise((resolve, reject) => {
+          if (document.getElementById('leaflet-js')) {
+            resolve(true);
+            return;
+          }
+          const script = document.createElement('script');
+          script.id = 'leaflet-js';
+          script.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+          script.onload = () => resolve(true);
+          script.onerror = reject;
+          document.head.appendChild(script);
+        });
+      }
+
+      const L = (window as any).L;
+      if (L && mapRef.current && !leafletMap) {
+        // Clear container if Google Map failed
+        mapRef.current.innerHTML = '';
+
+        const lMap = L.map(mapRef.current, {
+          center: [defaultCenter.lat, defaultCenter.lng],
+          zoom: 13,
+          zoomControl: false
+        });
+
+        // Sleek CartoDB Voyager Tile Layer
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+          attribution: '&copy; OpenStreetMap &copy; CARTO',
+          subdomains: 'abcd',
+          maxZoom: 19
+        }).addTo(lMap);
+
+        L.control.zoom({ position: 'bottomright' }).addTo(lMap);
+
+        setLeafletMap(lMap);
+        setUseOsmFallback(true);
+        setIsMapLoaded(true);
+      }
+    };
+
+    loadLeaflet().catch(err => {
+      console.error('Leaflet fallback error:', err);
+      setIsMapLoaded(true);
+    });
+  };
+
+  // 2. Initialize Google Maps & Autocomplete with automatic fallback
   useEffect(() => {
     let isMounted = true;
     if (typeof window === 'undefined') return;
+
+    // Listen for Google Maps Authentication Failure
+    (window as any).gm_authFailure = () => {
+      console.warn('Google Maps Auth Failure detected. Switching to OpenStreetMap engine.');
+      if (isMounted) {
+        initLeafletMap();
+      }
+    };
 
     try {
       const loader = new Loader({
@@ -58,9 +130,8 @@ export default function BookRide() {
 
       loader.load().then(() => {
         if (!isMounted) return;
-        setIsMapLoaded(true);
 
-        if (mapRef.current && window.google) {
+        if (mapRef.current && window.google && window.google.maps) {
           const googleMap = new window.google.maps.Map(mapRef.current, {
             center: defaultCenter,
             zoom: 13,
@@ -81,6 +152,7 @@ export default function BookRide() {
 
           setMap(googleMap);
           setDirectionsRenderer(renderer);
+          setIsMapLoaded(true);
 
           // Pickup Autocomplete
           if (pickupInputRef.current) {
@@ -115,14 +187,20 @@ export default function BookRide() {
               }
             });
           }
+        } else {
+          initLeafletMap();
         }
       }).catch(err => {
-        console.error('Failed to load Google Maps JS API:', err);
-        if (isMounted) setMapLoadError(true);
+        console.warn('Google Maps failed to load, initializing OpenStreetMap:', err);
+        if (isMounted) {
+          initLeafletMap();
+        }
       });
     } catch (err) {
-      console.error('Error initializing Maps Loader:', err);
-      if (isMounted) setMapLoadError(true);
+      console.warn('Google Maps initialization caught error, using OpenStreetMap:', err);
+      if (isMounted) {
+        initLeafletMap();
+      }
     }
 
     return () => {
@@ -130,29 +208,69 @@ export default function BookRide() {
     };
   }, []);
 
-  // 2. Auto-detect user current location
+  // 3. OpenStreetMap Reverse & Forward Geocoding Helper
+  const searchOsmLocation = async (query: string) => {
+    try {
+      const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&countrycodes=ng&limit=1`);
+      const data = await res.json();
+      if (data && data.length > 0) {
+        const item = data[0];
+        return {
+          address: item.display_name,
+          lat: parseFloat(item.lat),
+          lng: parseFloat(item.lon)
+        };
+      }
+    } catch (e) {
+      console.error('OSM Geocode error:', e);
+    }
+    return null;
+  };
+
+  // 4. Auto-detect user current location
   const handleDetectLocation = () => {
-    if (typeof window !== 'undefined' && navigator.geolocation && map && window.google) {
+    if (typeof window !== 'undefined' && navigator.geolocation) {
       setIsDetecting(true);
       navigator.geolocation.getCurrentPosition(
-        (position) => {
+        async (position) => {
+          const loc = { lat: position.coords.latitude, lng: position.coords.longitude };
+          
+          if (map && window.google) {
+            try {
+              const geocoder = new window.google.maps.Geocoder();
+              geocoder.geocode({ location: loc }, (results: any, status: any) => {
+                if (status === 'OK' && results?.[0]) {
+                  setPickup(results[0].formatted_address);
+                  setPickupLocation(loc);
+                  map.panTo(loc);
+                  map.setZoom(15);
+                } else {
+                  setPickup(`${loc.lat.toFixed(4)}, ${loc.lng.toFixed(4)}`);
+                  setPickupLocation(loc);
+                }
+                setIsDetecting(false);
+              });
+              return;
+            } catch (e) {
+              console.warn('Google Geocoder failed, falling back to Nominatim');
+            }
+          }
+
+          // OpenStreetMap Reverse Geocoding fallback
           try {
-            const loc = { lat: position.coords.latitude, lng: position.coords.longitude };
-            const geocoder = new window.google.maps.Geocoder();
-            geocoder.geocode({ location: loc }, (results: any, status: any) => {
-              if (status === 'OK' && results?.[0]) {
-                setPickup(results[0].formatted_address);
-                setPickupLocation(loc);
-                map.panTo(loc);
-                map.setZoom(15);
-              } else {
-                setPickup(`${loc.lat.toFixed(4)}, ${loc.lng.toFixed(4)}`);
-                setPickupLocation(loc);
-              }
-              setIsDetecting(false);
-            });
+            const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${loc.lat}&lon=${loc.lng}`);
+            const data = await res.json();
+            const addressName = data.display_name ? data.display_name.split(',').slice(0, 3).join(', ') : 'Current Location';
+            setPickup(addressName);
+            setPickupLocation(loc);
+
+            if (leafletMap) {
+              leafletMap.setView([loc.lat, loc.lng], 14);
+            }
           } catch (err) {
-            console.error('Error during reverse geocoding:', err);
+            setPickup('Current Location');
+            setPickupLocation(loc);
+          } finally {
             setIsDetecting(false);
           }
         },
@@ -165,19 +283,21 @@ export default function BookRide() {
     }
   };
 
-  // Run location detection once map is ready
+  // Run location detection once map ready
   useEffect(() => {
-    if (map && window.google) {
+    if (map || leafletMap) {
       handleDetectLocation();
     }
-  }, [map]);
+  }, [map, leafletMap]);
 
-  // 3. Calculate Route & Fares when Pickup and Dropoff are set
+  // 5. Calculate Route & Render Markers/Polylines
   useEffect(() => {
-    if (pickupLocation && dropoffLocation && directionsRenderer && window.google) {
+    if (!pickupLocation || !dropoffLocation) return;
+
+    // Google Maps Route calculation
+    if (map && directionsRenderer && window.google) {
       try {
         const directionsService = new window.google.maps.DirectionsService();
-
         directionsService.route(
           {
             origin: pickupLocation,
@@ -187,26 +307,72 @@ export default function BookRide() {
           (result: any, status: any) => {
             if (status === 'OK' && result) {
               directionsRenderer.setDirections(result);
-
               const leg = result.routes[0].legs[0];
               if (leg && leg.distance && leg.duration) {
                 setRouteInfo({
                   distanceText: leg.distance.text,
                   durationText: leg.duration.text,
-                  distanceValue: leg.distance.value / 1000, // km
+                  distanceValue: leg.distance.value / 1000,
                 });
               }
-            } else {
-              console.error('Directions request failed:', status);
-              setErrorMsg('Could not calculate driving route between these locations.');
             }
           }
         );
-      } catch (err) {
-        console.error('Error calculating route:', err);
+        return;
+      } catch (e) {
+        console.warn('Google Directions failed, using Haversine calculation');
       }
     }
-  }, [pickupLocation, dropoffLocation, directionsRenderer]);
+
+    // Leaflet / OpenStreetMap Route calculation & Marker placing
+    const L = (window as any).L;
+    if (leafletMap && L) {
+      // Clear previous markers & polyline
+      leafletMarkers.forEach(m => leafletMap.removeLayer(m));
+      if (leafletPolyline) leafletMap.removeLayer(leafletPolyline);
+
+      const pMarker = L.marker([pickupLocation.lat, pickupLocation.lng]).addTo(leafletMap).bindPopup('Pickup Location');
+      const dMarker = L.marker([dropoffLocation.lat, dropoffLocation.lng]).addTo(leafletMap).bindPopup('Destination');
+      
+      const poly = L.polyline([
+        [pickupLocation.lat, pickupLocation.lng],
+        [dropoffLocation.lat, dropoffLocation.lng]
+      ], { color: '#2563EB', weight: 5, opacity: 0.8 }).addTo(leafletMap);
+
+      leafletMap.fitBounds(poly.getBounds(), { padding: [50, 50] });
+
+      setLeafletMarkers([pMarker, dMarker]);
+      setLeafletPolyline(poly);
+
+      // Haversine Distance Calculation for OSM fallback
+      const R = 6371; // km
+      const dLat = (dropoffLocation.lat - pickupLocation.lat) * Math.PI / 180;
+      const dLon = (dropoffLocation.lng - pickupLocation.lng) * Math.PI / 180;
+      const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+                Math.cos(pickupLocation.lat * Math.PI / 180) * Math.cos(dropoffLocation.lat * Math.PI / 180) *
+                Math.sin(dLon/2) * Math.sin(dLon/2);
+      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+      const distKm = parseFloat((R * c * 1.3).toFixed(1)); // 1.3x routing factor
+      const durationMin = Math.round(distKm * 2.5); // ~25km/h avg speed
+
+      setRouteInfo({
+        distanceText: `${distKm} km`,
+        durationText: `${durationMin} mins`,
+        distanceValue: distKm
+      });
+    }
+  }, [pickupLocation, dropoffLocation, map, leafletMap]);
+
+  // Handle manual dropoff search for OSM fallback
+  const handleDropoffSubmit = async () => {
+    if (useOsmFallback && dropoff.length > 2 && !dropoffLocation) {
+      const loc = await searchOsmLocation(dropoff);
+      if (loc) {
+        setDropoff(loc.address.split(',').slice(0, 3).join(', '));
+        setDropoffLocation({ lat: loc.lat, lng: loc.lng });
+      }
+    }
+  };
 
   // Dynamic Fare Formulas
   const instantFare = routeInfo ? Math.round(1000 + (routeInfo.distanceValue * 300)) : 4500;
@@ -239,25 +405,15 @@ export default function BookRide() {
   return (
     <div className="relative h-[calc(100vh-6rem)] -m-6 md:-m-10 overflow-hidden bg-[#e5e9f0]">
       
-      {/* 1. LIVE GOOGLE MAP */}
+      {/* 1. DUAL MAP CONTAINER (Google Maps or OpenStreetMap Voyager) */}
       <div ref={mapRef} className="absolute inset-0 z-0 w-full h-full" />
 
-      {/* Fallback loader / error overlay */}
-      {!isMapLoaded && !mapLoadError && (
+      {/* Loading Spinner */}
+      {!isMapLoaded && (
         <div className="absolute inset-0 z-0 flex items-center justify-center bg-slate-100">
           <div className="flex flex-col items-center gap-3">
             <div className="w-10 h-10 border-4 border-blue-600 border-t-transparent rounded-full animate-spin" />
             <p className="text-sm font-bold text-slate-600">Loading Ówà Maps...</p>
-          </div>
-        </div>
-      )}
-
-      {mapLoadError && (
-        <div className="absolute inset-0 z-0 flex items-center justify-center bg-slate-50 p-4">
-          <div className="flex flex-col items-center text-center gap-3 max-w-sm">
-            <AlertTriangle className="w-10 h-10 text-amber-500" />
-            <p className="text-sm font-bold text-slate-800">Maps Service Unavailable</p>
-            <p className="text-xs text-slate-500">You can still enter locations manually to search for rides.</p>
           </div>
         </div>
       )}
@@ -322,12 +478,23 @@ export default function BookRide() {
                 placeholder="Search destination"
                 value={dropoff}
                 onChange={(e) => setDropoff(e.target.value)}
-                className="w-full bg-transparent border-none focus:ring-0 text-slate-800 font-bold placeholder:font-medium placeholder:text-slate-400 py-2 pr-4 outline-none"
+                onKeyDown={(e) => { if (e.key === 'Enter') handleDropoffSubmit(); }}
+                onBlur={handleDropoffSubmit}
+                className="w-full bg-transparent border-none focus:ring-0 text-slate-800 font-bold placeholder:font-medium placeholder:text-slate-400 py-2 pr-10 outline-none"
               />
+              {useOsmFallback && (
+                <button
+                  type="button"
+                  onClick={handleDropoffSubmit}
+                  className="absolute right-3 p-1.5 text-slate-400 hover:text-indigo-600 transition-colors"
+                >
+                  <Search className="w-4 h-4" />
+                </button>
+              )}
             </div>
           </div>
 
-          {/* Ride Options (Shown when dropoff entered or route calculated) */}
+          {/* Ride Options */}
           <AnimatePresence>
             {(dropoff.length > 2 || routeInfo) && (
               <motion.div
