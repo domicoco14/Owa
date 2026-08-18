@@ -44,6 +44,7 @@ export default function ProfilePage() {
         if (typeof window !== 'undefined') {
           localStorage.setItem('owa_user_profile', JSON.stringify(profile));
         }
+        setLoading(false);
         return;
       }
     } catch (err) {
