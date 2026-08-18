@@ -108,44 +108,47 @@ export default function ProfilePage() {
     setErrorMsg('');
 
     try {
-      // Save locally
+      // 1. Save to Local Storage immediately
       if (typeof window !== 'undefined') {
         localStorage.setItem('owa_user_profile', JSON.stringify(formData));
       }
 
-      // Save to Supabase User Metadata (Guarantees persistence across devices!)
-      await supabase.auth.updateUser({
-        data: {
-          full_name: formData.fullName,
-          fullName: formData.fullName,
-          phoneNumber: formData.phoneNumber,
-          dateOfBirth: formData.dateOfBirth,
-          gender: formData.gender,
-          emergencyContactName: formData.emergencyContactName,
-          emergencyContactPhone: formData.emergencyContactPhone,
-          city: formData.city,
-          avatar_url: formData.profilePictureUrl,
-          profilePictureUrl: formData.profilePictureUrl,
-        }
-      });
+      // 2. Save metadata to Supabase (exluding large Base64 images to prevent JWT overflow)
+      const cleanMetadata: any = {
+        full_name: formData.fullName,
+        fullName: formData.fullName,
+        phoneNumber: formData.phoneNumber,
+        dateOfBirth: formData.dateOfBirth,
+        gender: formData.gender,
+        emergencyContactName: formData.emergencyContactName,
+        emergencyContactPhone: formData.emergencyContactPhone,
+        city: formData.city,
+      };
 
-      // Also notify backend API
+      // Only attach picture URL if it's an HTTP link, not a huge Base64 data string
+      if (formData.profilePictureUrl && !formData.profilePictureUrl.startsWith('data:')) {
+        cleanMetadata.avatar_url = formData.profilePictureUrl;
+      }
+
+      await supabase.auth.updateUser({ data: cleanMetadata });
+
+      // 3. Notify Backend API
       try {
         await apiFetch('/users/onboard', {
           method: 'PATCH',
           body: JSON.stringify(formData)
         });
       } catch (err) {
-        console.warn('Backend onboard patch notice:', err);
+        console.warn('Backend onboard notice:', err);
       }
 
       setSuccessMsg('Profile updated & saved successfully!');
       setTimeout(() => {
         setSuccessMsg('');
-        window.location.reload();
-      }, 1200);
+      }, 3000);
 
     } catch (err: any) {
+      console.error('Profile update error:', err);
       setErrorMsg(err.message || 'Failed to update profile');
     } finally {
       setSaving(false);
