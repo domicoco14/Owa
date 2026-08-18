@@ -23,24 +23,28 @@ export default function DashboardOverview() {
   useEffect(() => {
     async function loadProfile() {
       try {
-        // Try to get full profile from backend
         const data = await apiFetch('/users/me');
-        setUser(data);
-      } catch (error) {
-        console.error('Backend unreachable, falling back to Supabase session:', error);
-        // If backend fails, fall back to Supabase session data directly
-        // This ensures the user's name always shows even if the API is down
-        try {
-          const { data: { session } } = await supabase.auth.getSession();
-          if (session?.user) {
-            setUser({
-              fullName: session.user.user_metadata?.full_name || null,
-              email: session.user.email,
-            });
-          }
-        } catch (sessionErr) {
-          console.error('Session fallback also failed:', sessionErr);
+        if (data && (data.fullName || data.email)) {
+          setUser(data);
+          return;
         }
+      } catch (error) {
+        console.warn('Backend loadProfile notice:', error);
+      }
+
+      // Fallback to Supabase session metadata
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (session?.user) {
+          const meta = session.user.user_metadata || {};
+          const localCache = typeof window !== 'undefined' ? JSON.parse(localStorage.getItem('owa_user_profile') || '{}') : {};
+          setUser({
+            fullName: meta.full_name || meta.fullName || localCache.fullName || null,
+            email: session.user.email,
+          });
+        }
+      } catch (sessionErr) {
+        console.error('Session fallback also failed:', sessionErr);
       } finally {
         setIsLoading(false);
       }

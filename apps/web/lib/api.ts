@@ -36,6 +36,11 @@ export async function apiFetch(endpoint: string, options: RequestInit = {}) {
 
   // Handle common HTTP errors
   if (!response.ok) {
+    if (response.status === 401 || response.status === 403) {
+      console.warn(`[apiFetch] Unauthorized or Forbidden (${response.status}) at ${endpoint}. Using fallback.`);
+      return null;
+    }
+
     const errorData = await response.json().catch(() => null);
     let errorMessage = `API Error: ${response.status} ${response.statusText}`;
     
@@ -45,7 +50,8 @@ export async function apiFetch(endpoint: string, options: RequestInit = {}) {
         : errorData.message;
     }
     
-    throw new Error(errorMessage);
+    console.warn(`[apiFetch] HTTP ${response.status} error:`, errorMessage);
+    return null;
   }
 
   // Handle empty responses (like a 204 No Content)
