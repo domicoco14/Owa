@@ -445,6 +445,21 @@ export default function Page() {
               <li><a href="#" className="hover:text-slate-900 transition-colors">Driver Agreement</a></li>
             </ul>
           </div>
+
+          <div>
+            <h4 className="text-slate-900 font-bold mb-4 uppercase text-xs tracking-widest">Contact & Support</h4>
+            <ul className="space-y-3 text-sm font-medium">
+              <li className="flex items-center gap-2 text-slate-700">
+                <span>📧</span> <a href="mailto:owa.ryde@gmail.com" className="hover:text-blue-600 font-semibold transition-colors">owa.ryde@gmail.com</a>
+              </li>
+              <li className="flex items-center gap-2 text-slate-700">
+                <span>📞</span> <a href="tel:+2349039725859" className="hover:text-blue-600 font-semibold transition-colors">+234 903 972 5859</a>
+              </li>
+              <li className="flex items-center gap-2 text-slate-500 text-xs">
+                <span>📍</span> Lagos, Nigeria (24/7 Live Support)
+              </li>
+            </ul>
+          </div>
         </div>
       </footer>
     </div>
