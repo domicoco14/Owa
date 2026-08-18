@@ -23,10 +23,16 @@ export async function apiFetch(endpoint: string, options: RequestInit = {}) {
     headers.set('Content-Type', 'application/json');
   }
 
-  const response = await fetch(`${API_BASE_URL}${endpoint}`, {
-    ...options,
-    headers,
-  });
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE_URL}${endpoint}`, {
+      ...options,
+      headers,
+    });
+  } catch (err: any) {
+    console.warn(`[apiFetch] Could not reach backend server at ${API_BASE_URL}${endpoint}:`, err?.message || err);
+    return null;
+  }
 
   // Handle common HTTP errors
   if (!response.ok) {
