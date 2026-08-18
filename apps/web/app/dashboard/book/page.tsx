@@ -5,7 +5,6 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { MapPin, Navigation, Clock, Car, Users, ArrowRight, LocateFixed, Search, AlertTriangle } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { apiFetch } from '../../../lib/api';
-import { Loader } from '@googlemaps/js-api-loader';
 
 const GOOGLE_MAPS_API_KEY = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || 'AIzaSyAhiKTC-sSl9I-H274jVosqCAfZ8rupVAg';
 
@@ -43,30 +42,23 @@ export default function BookRide() {
   // Default Center: Lagos, Nigeria
   const defaultCenter = { lat: 6.5244, lng: 3.3792 };
 
-  // Initialize Google Maps & Autocomplete (100% Google Maps JS API)
+  // 1. Initialize Google Maps via robust Script Injection
   useEffect(() => {
     let isMounted = true;
     if (typeof window === 'undefined') return;
 
-    // Listen for Google Maps Authentication Failure
+    // Global Auth Failure Handler
     (window as any).gm_authFailure = () => {
       console.error('Google Maps Auth Failure detected.');
       if (isMounted) {
-        setMapError('Google Maps Key Error. Please ensure Maps JavaScript API is active.');
+        setMapError('Google Maps Key Error: Please verify your Google Cloud Console API settings.');
       }
     };
 
-    try {
-      const loader = new Loader({
-        apiKey: GOOGLE_MAPS_API_KEY,
-        version: 'weekly',
-        libraries: ['places', 'geometry'],
-      });
-
-      loader.load().then(() => {
-        if (!isMounted) return;
-
-        if (mapRef.current && window.google && window.google.maps) {
+    const initMapInstance = () => {
+      if (!isMounted || !mapRef.current) return;
+      if (window.google && window.google.maps) {
+        try {
           const googleMap = new window.google.maps.Map(mapRef.current, {
             center: defaultCenter,
             zoom: 13,
@@ -122,22 +114,46 @@ export default function BookRide() {
               }
             });
           }
+        } catch (err: any) {
+          console.error('Error creating Google Map instance:', err);
+          if (isMounted) setMapError('Error initializing Google Maps.');
         }
-      }).catch(err => {
-        console.error('Google Maps Loader error:', err);
-        if (isMounted) {
-          setMapError('Failed to load Google Maps JS SDK.');
-        }
-      });
-    } catch (err) {
-      console.error('Google Maps catch error:', err);
-      if (isMounted) {
-        setMapError('Error initializing Google Maps.');
       }
+    };
+
+    // If Google Maps is already on the window
+    if (window.google && window.google.maps) {
+      initMapInstance();
+      return;
+    }
+
+    // Inject Google Maps script dynamically
+    const scriptId = 'google-maps-sdk-script';
+    let script = document.getElementById(scriptId) as HTMLScriptElement;
+
+    if (!script) {
+      script = document.createElement('script');
+      script.id = scriptId;
+      script.src = `https://maps.googleapis.com/maps/api/js?key=${GOOGLE_MAPS_API_KEY}&libraries=places,geometry`;
+      script.async = true;
+      script.defer = true;
+      script.onload = () => {
+        initMapInstance();
+      };
+      script.onerror = (err) => {
+        console.error('Failed to load Google Maps script tag:', err);
+        if (isMounted) setMapError('Failed to load Google Maps JS SDK script.');
+      };
+      document.head.appendChild(script);
+    } else {
+      script.addEventListener('load', initMapInstance);
     }
 
     return () => {
       isMounted = false;
+      if (script) {
+        script.removeEventListener('load', initMapInstance);
+      }
     };
   }, []);
 
@@ -149,7 +165,7 @@ export default function BookRide() {
         (position) => {
           const loc = { lat: position.coords.latitude, lng: position.coords.longitude };
           
-          if (map && window.google) {
+          if (map && window.google && window.google.maps) {
             try {
               const geocoder = new window.google.maps.Geocoder();
               geocoder.geocode({ location: loc }, (results: any, status: any) => {
@@ -194,7 +210,7 @@ export default function BookRide() {
   useEffect(() => {
     if (!pickupLocation || !dropoffLocation) return;
 
-    if (map && directionsRenderer && window.google) {
+    if (map && directionsRenderer && window.google && window.google.maps) {
       try {
         const directionsService = new window.google.maps.DirectionsService();
         directionsService.route(
@@ -270,7 +286,7 @@ export default function BookRide() {
     <div className="relative w-full h-[calc(100vh-5rem)] overflow-hidden bg-slate-900">
       
       {/* 100% Google Maps Container */}
-      <div ref={mapRef} className="absolute inset-0 w-full h-full z-0" />
+      <div ref={mapRef} className="absolute inset-0 w-full h-full z-0 bg-slate-900" />
 
       {/* Map Error Notice */}
       {mapError && (
