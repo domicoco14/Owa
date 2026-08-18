@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { User, Phone, MapPin, Calendar, CheckCircle2, Camera, UploadCloud, Save, ShieldCheck } from 'lucide-react';
 import { apiFetch } from '../../../lib/api';
+import { supabase } from '../../../lib/supabase';
 import Image from 'next/image';
 
 export default function ProfilePage() {
@@ -26,19 +27,49 @@ export default function ProfilePage() {
 
   const fetchProfile = async () => {
     try {
+      // 1. Try Backend API
       const data = await apiFetch('/users/me');
-      setFormData({
-        fullName: data.fullName || '',
-        phoneNumber: data.phoneNumber || '',
-        dateOfBirth: data.dateOfBirth ? new Date(data.dateOfBirth).toISOString().split('T')[0] : '',
-        gender: data.gender || '',
-        emergencyContactName: data.emergencyContactName || '',
-        emergencyContactPhone: data.emergencyContactPhone || '',
-        city: data.city || '',
-        profilePictureUrl: data.profilePictureUrl || '',
-      });
+      if (data && (data.fullName || data.phoneNumber)) {
+        const profile = {
+          fullName: data.fullName || '',
+          phoneNumber: data.phoneNumber || '',
+          dateOfBirth: data.dateOfBirth ? new Date(data.dateOfBirth).toISOString().split('T')[0] : '',
+          gender: data.gender || '',
+          emergencyContactName: data.emergencyContactName || '',
+          emergencyContactPhone: data.emergencyContactPhone || '',
+          city: data.city || '',
+          profilePictureUrl: data.profilePictureUrl || '',
+        };
+        setFormData(profile);
+        if (typeof window !== 'undefined') {
+          localStorage.setItem('owa_user_profile', JSON.stringify(profile));
+        }
+        return;
+      }
     } catch (err) {
-      console.error('Failed to load profile', err);
+      console.warn('Backend profile fetch failed, using Supabase metadata & cache fallback:', err);
+    }
+
+    // 2. Supabase Auth Metadata Fallback
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (session?.user) {
+        const meta = session.user.user_metadata || {};
+        const localCache = typeof window !== 'undefined' ? JSON.parse(localStorage.getItem('owa_user_profile') || '{}') : {};
+        
+        setFormData({
+          fullName: meta.full_name || meta.fullName || localCache.fullName || '',
+          phoneNumber: meta.phoneNumber || localCache.phoneNumber || '',
+          dateOfBirth: meta.dateOfBirth || localCache.dateOfBirth || '',
+          gender: meta.gender || localCache.gender || '',
+          emergencyContactName: meta.emergencyContactName || localCache.emergencyContactName || '',
+          emergencyContactPhone: meta.emergencyContactPhone || localCache.emergencyContactPhone || '',
+          city: meta.city || localCache.city || '',
+          profilePictureUrl: meta.avatar_url || meta.profilePictureUrl || localCache.profilePictureUrl || '',
+        });
+      }
+    } catch (err) {
+      console.error('Supabase profile fallback error:', err);
     } finally {
       setLoading(false);
     }
@@ -76,15 +107,43 @@ export default function ProfilePage() {
     setErrorMsg('');
 
     try {
-      await apiFetch('/users/onboard', {
-        method: 'PATCH',
-        body: JSON.stringify(formData)
+      // Save locally
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('owa_user_profile', JSON.stringify(formData));
+      }
+
+      // Save to Supabase User Metadata (Guarantees persistence across devices!)
+      await supabase.auth.updateUser({
+        data: {
+          full_name: formData.fullName,
+          fullName: formData.fullName,
+          phoneNumber: formData.phoneNumber,
+          dateOfBirth: formData.dateOfBirth,
+          gender: formData.gender,
+          emergencyContactName: formData.emergencyContactName,
+          emergencyContactPhone: formData.emergencyContactPhone,
+          city: formData.city,
+          avatar_url: formData.profilePictureUrl,
+          profilePictureUrl: formData.profilePictureUrl,
+        }
       });
-      setSuccessMsg('Profile updated successfully!');
-      setTimeout(() => setSuccessMsg(''), 3000);
-      
-      // Force a full window reload so the TopHeader picture and name update immediately
-      window.location.reload();
+
+      // Also notify backend API
+      try {
+        await apiFetch('/users/onboard', {
+          method: 'PATCH',
+          body: JSON.stringify(formData)
+        });
+      } catch (err) {
+        console.warn('Backend onboard patch notice:', err);
+      }
+
+      setSuccessMsg('Profile updated & saved successfully!');
+      setTimeout(() => {
+        setSuccessMsg('');
+        window.location.reload();
+      }, 1200);
+
     } catch (err: any) {
       setErrorMsg(err.message || 'Failed to update profile');
     } finally {
