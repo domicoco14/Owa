@@ -115,10 +115,8 @@ export default function BookRide() {
 
     // Listen for Google Maps Authentication Failure
     (window as any).gm_authFailure = () => {
-      console.warn('Google Maps Auth Failure detected. Switching to OpenStreetMap engine.');
-      if (isMounted) {
-        initLeafletMap();
-      }
+      console.error('Google Maps Auth Failure: Invalid or un-activated API Key.');
+      setMapError('Google Maps Authentication Failed. Please check your Google Maps API Key.');
     };
 
     try {
