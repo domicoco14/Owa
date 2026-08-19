@@ -32,11 +32,13 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       try {
         const { data: { session } } = await supabase.auth.getSession();
         if (session?.user) {
+          const meta = session.user.user_metadata || {};
+          const localCache = typeof window !== 'undefined' ? JSON.parse(localStorage.getItem('owa_user_profile') || '{}') : {};
           setUserProfile({
-            fullName: session.user.user_metadata?.full_name || null,
+            fullName: meta.full_name || meta.fullName || localCache.fullName || null,
             email: session.user.email,
+            profilePictureUrl: meta.avatar_url || meta.profilePictureUrl || localCache.profilePictureUrl || null,
           });
-          // Always show onboarding if backend is unreachable (we can't verify fields)
           setTimeout(() => setNeedsOnboarding(false), 0);
         }
       } catch (sessionErr) {

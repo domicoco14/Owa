@@ -84,19 +84,37 @@ export default function ProfilePage() {
     setFormData({ ...formData, [e.target.name]: e.target.value });
   };
 
-  // Convert image to Base64 for easy DB storage without an external bucket
+  // Convert image and compress via Canvas to a lightweight 200x200 Data URL (~10KB)
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (file.size > 2 * 1024 * 1024) {
-      setErrorMsg('Image must be less than 2MB');
+    if (file.size > 5 * 1024 * 1024) {
+      setErrorMsg('Image file size must be less than 5MB');
       return;
     }
 
     const reader = new FileReader();
-    reader.onloadend = () => {
-      setFormData({ ...formData, profilePictureUrl: reader.result as string });
+    reader.onload = (event) => {
+      const img = new window.Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        canvas.width = 200;
+        canvas.height = 200;
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          // Center crop to square 200x200
+          const minSize = Math.min(img.width, img.height);
+          const startX = (img.width - minSize) / 2;
+          const startY = (img.height - minSize) / 2;
+          ctx.drawImage(img, startX, startY, minSize, minSize, 0, 0, 200, 200);
+
+          // Compress to lightweight JPEG (~10-15KB)
+          const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.8);
+          setFormData(prev => ({ ...prev, profilePictureUrl: compressedDataUrl }));
+        }
+      };
+      img.src = event.target?.result as string;
     };
     reader.readAsDataURL(file);
   };
@@ -113,7 +131,7 @@ export default function ProfilePage() {
         localStorage.setItem('owa_user_profile', JSON.stringify(formData));
       }
 
-      // 2. Save metadata to Supabase (exluding large Base64 images to prevent JWT overflow)
+      // 2. Save metadata & compressed avatar to Supabase Cloud User Metadata
       const cleanMetadata: any = {
         full_name: formData.fullName,
         fullName: formData.fullName,
@@ -123,12 +141,9 @@ export default function ProfilePage() {
         emergencyContactName: formData.emergencyContactName,
         emergencyContactPhone: formData.emergencyContactPhone,
         city: formData.city,
+        avatar_url: formData.profilePictureUrl,
+        profilePictureUrl: formData.profilePictureUrl,
       };
-
-      // Only attach picture URL if it's an HTTP link, not a huge Base64 data string
-      if (formData.profilePictureUrl && !formData.profilePictureUrl.startsWith('data:')) {
-        cleanMetadata.avatar_url = formData.profilePictureUrl;
-      }
 
       await supabase.auth.updateUser({ data: cleanMetadata });
 
@@ -142,7 +157,7 @@ export default function ProfilePage() {
         console.warn('Backend onboard notice:', err);
       }
 
-      setSuccessMsg('Profile updated & saved successfully!');
+      setSuccessMsg('Profile picture & details saved successfully!');
       setTimeout(() => {
         setSuccessMsg('');
       }, 3000);
