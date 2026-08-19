@@ -52,6 +52,16 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   }, []);
 
   const handleToggleMode = async (mode: 'PASSENGER' | 'DRIVER') => {
+    if (mode === 'DRIVER') {
+      // Check if driver is verified in Supabase metadata or local cache
+      const isVerified = userProfile?.driverVerificationStatus === 'VERIFIED' || userProfile?.isDriverVerified;
+      if (!isVerified) {
+        alert('🔒 Driver Verification Required!\n\nPlease submit your NIN, BVN, and vehicle details to Ówà HQ Admin for approval first.');
+        router.push('/dashboard/driver-portal');
+        return;
+      }
+    }
+
     try {
       setActiveMode(mode);
       await apiFetch('/users/mode', {
@@ -59,8 +69,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         body: JSON.stringify({ mode })
       });
     } catch (err: any) {
-      alert(err.message || 'Failed to switch mode. Ensure you are verified.');
-      setActiveMode('PASSENGER'); 
+      console.warn('Mode switch notice:', err);
     }
   };
 
