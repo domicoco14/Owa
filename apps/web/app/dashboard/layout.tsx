@@ -57,13 +57,17 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     if (mode === 'DRIVER') {
       const isVerified = userProfile?.driverVerificationStatus === 'VERIFIED' || userProfile?.isDriverVerified || userProfile?.email === 'owa.ryde@gmail.com';
       if (!isVerified) {
-        alert('🔒 Driver Verification Required!\n\nPlease submit your NIN, BVN, and vehicle details to Ówà HQ Admin for approval first.');
+        alert('Driver Verification Required: Please submit your NIN, BVN, and vehicle details to Ówà HQ Admin for approval first.');
         router.push('/dashboard/driver-portal');
         return;
       }
+      setActiveMode('DRIVER');
+      router.push('/dashboard/drive');
+    } else {
+      setActiveMode('PASSENGER');
+      router.push('/dashboard');
     }
 
-    setActiveMode(mode);
     try {
       await apiFetch('/users/mode', {
         method: 'PATCH',

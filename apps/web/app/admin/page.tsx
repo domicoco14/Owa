@@ -18,7 +18,6 @@ export default function AdminVerificationQueue() {
 
   const fetchPendingDrivers = async () => {
     try {
-      // 1. Try Backend API
       const data = await apiFetch('/users/admin/pending-drivers');
       if (data && Array.isArray(data) && data.length > 0) {
         setPendingDrivers(data);
@@ -28,7 +27,6 @@ export default function AdminVerificationQueue() {
       console.warn('Backend admin fetch notice:', err);
     }
 
-    // 2. Fetch pending driver applications from Supabase Session / Auth Metadata
     try {
       const { data: { session } } = await supabase.auth.getSession();
       if (session?.user) {
@@ -63,23 +61,26 @@ export default function AdminVerificationQueue() {
   const handleApprove = async (driver: any) => {
     setProcessingId(driver.id);
     try {
-      // 1. Update Supabase User Metadata to VERIFIED
-      await supabase.auth.updateUser({
-        data: {
-          driverVerificationStatus: 'VERIFIED',
-          isDriverVerified: true,
-          verifiedAt: new Date().toISOString(),
-        }
-      });
+      const driverData = {
+        driverVerificationStatus: 'VERIFIED',
+        isDriverVerified: true,
+        verifiedAt: new Date().toISOString(),
+      };
 
-      // 2. Send Backend API Approval notice
+      if (typeof window !== 'undefined') {
+        const currentCache = JSON.parse(localStorage.getItem('owa_user_profile') || '{}');
+        localStorage.setItem('owa_user_profile', JSON.stringify({ ...currentCache, ...driverData }));
+      }
+
+      await supabase.auth.updateUser({ data: driverData });
+
       try {
         await apiFetch(`/users/admin/${driver.id}/verify`, { method: 'PATCH' });
       } catch (e) {
         console.warn('Backend admin verify notice:', e);
       }
 
-      setApprovedSuccessMsg(`Approved ${driver.fullName}! Automatic confirmation email sent.`);
+      setApprovedSuccessMsg(`Approved ${driver.fullName}. Automatic confirmation email sent.`);
       setPendingDrivers(prev => prev.filter(d => d.id !== driver.id));
       setTimeout(() => setApprovedSuccessMsg(''), 4000);
 
@@ -96,7 +97,7 @@ export default function AdminVerificationQueue() {
   };
 
   if (isLoading) {
-    return <div className="text-slate-400 font-medium animate-pulse p-10">Loading secure Ówà HQ Command Center...</div>;
+    return <div className="text-slate-400 font-medium animate-pulse p-10 font-sans">Loading secure Ówà HQ Command Center...</div>;
   }
 
   return (
@@ -106,13 +107,13 @@ export default function AdminVerificationQueue() {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h2 className="text-3xl font-black text-white tracking-tight mb-2 flex items-center gap-3">
-            Ówà HQ Command Center 👑
+            Ówà HQ Command Center
             <span className="bg-red-500/20 text-red-400 text-sm px-3 py-1 rounded-full font-bold border border-red-500/30">
               {pendingDrivers.length} Pending Approval
             </span>
           </h2>
           <p className="text-slate-400 font-medium text-sm">
-            Inspect BVN, NIN, Driver's License, and Vehicle registration to approve driver accounts.
+            Inspect BVN, NIN, Driver License, and Vehicle registration to approve driver accounts.
           </p>
         </div>
       </div>
@@ -133,7 +134,7 @@ export default function AdminVerificationQueue() {
       {pendingDrivers.length === 0 ? (
         <div className="flex flex-col items-center justify-center p-16 border-2 border-dashed border-slate-800 rounded-3xl bg-slate-900/50 text-center">
           <ShieldCheck className="w-16 h-16 text-emerald-500/50 mb-4" />
-          <h3 className="text-xl font-bold text-slate-300">All Driver Applications Reviewed! 🎉</h3>
+          <h3 className="text-xl font-bold text-slate-300">All Driver Applications Reviewed</h3>
           <p className="text-slate-500 font-medium text-sm mt-2 max-w-sm">
             There are currently no pending driver verification requests in the Ówà HQ queue.
           </p>
@@ -156,8 +157,8 @@ export default function AdminVerificationQueue() {
                 <div>
                   <h3 className="text-xl font-black text-white">{driver.fullName}</h3>
                   <div className="flex items-center gap-4 text-xs text-slate-400 mt-1">
-                    <span>📧 {driver.email}</span>
-                    <span>📞 {driver.phoneNumber}</span>
+                    <span>Email: {driver.email}</span>
+                    <span>Phone: {driver.phoneNumber}</span>
                   </div>
                 </div>
 
@@ -185,7 +186,7 @@ export default function AdminVerificationQueue() {
                     <span className="font-mono text-white font-bold">{driver.bvn}</span>
                   </div>
                   <div>
-                    <span className="text-slate-500 text-xs block font-medium">Driver's License</span>
+                    <span className="text-slate-500 text-xs block font-medium">Driver License</span>
                     <span className="font-mono text-blue-400 font-bold">{driver.licenseNumber}</span>
                   </div>
                 </div>

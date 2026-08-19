@@ -25,7 +25,7 @@ export function DriverRadarDashboard({ userProfile }: { userProfile?: any }) {
     {
       id: 'req-101',
       passengerName: 'Adesewa B.',
-      passengerRating: '4.9 ★',
+      passengerRating: '4.9 Star',
       pickup: 'Hussey Rd, Abule Ijesha, Yaba',
       dropoff: '31 Road, D Close, Idimu',
       distanceKm: 20.8,
@@ -36,7 +36,7 @@ export function DriverRadarDashboard({ userProfile }: { userProfile?: any }) {
     {
       id: 'req-102',
       passengerName: 'Emmanuel K.',
-      passengerRating: '5.0 ★',
+      passengerRating: '5.0 Star',
       pickup: 'Commercial Avenue, Sabo Yaba',
       dropoff: 'Ikeja City Mall, Alausa',
       distanceKm: 14.2,
@@ -57,7 +57,7 @@ export function DriverRadarDashboard({ userProfile }: { userProfile?: any }) {
     setCounterSentId(reqId);
     setTimeout(() => {
       setCounterSentId(null);
-      alert(`Counter offer of ₦${counterAmount.toLocaleString()} sent to passenger!`);
+      alert(`Counter offer of ₦${counterAmount.toLocaleString()} sent to passenger.`);
     }, 800);
   };
 
@@ -81,7 +81,7 @@ export function DriverRadarDashboard({ userProfile }: { userProfile?: any }) {
             </div>
 
             <h2 className="text-2xl md:text-3xl font-black tracking-tight text-white">
-              Driver Command Center 🚕
+              Driver Command Center
             </h2>
             <p className="text-slate-400 font-medium text-xs md:text-sm mt-1">
               {isOnline ? 'You are Online. Nearby passenger ride requests are broadcasting live.' : 'You are Offline. Turn ON your radar to start accepting rides.'}
@@ -114,7 +114,7 @@ export function DriverRadarDashboard({ userProfile }: { userProfile?: any }) {
           </div>
           <div>
             <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Driver Rating</span>
-            <span className="text-xl md:text-2xl font-black text-amber-400">4.9 ★</span>
+            <span className="text-xl md:text-2xl font-black text-amber-400">4.9 Star</span>
           </div>
           <div>
             <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Acceptance Rate</span>
@@ -135,12 +135,12 @@ export function DriverRadarDashboard({ userProfile }: { userProfile?: any }) {
 
           <div>
             <h3 className="text-xl font-black">{acceptedRide.passengerName}</h3>
-            <p className="text-blue-100 text-xs font-medium mt-1">Pickup: {acceptedRide.pickup} ➔ Dropoff: {acceptedRide.dropoff}</p>
+            <p className="text-blue-100 text-xs font-medium mt-1">Pickup: {acceptedRide.pickup} to Dropoff: {acceptedRide.dropoff}</p>
           </div>
 
           <div className="flex gap-3 pt-2">
             <Link href="/dashboard/rides" className="w-full py-3 bg-white text-slate-900 font-bold rounded-xl text-center text-xs hover:bg-blue-50 transition-colors">
-              Open Navigation Map & Safety SOS
+              Open Navigation Map & Safety Center
             </Link>
           </div>
         </motion.div>
@@ -199,9 +199,9 @@ export function DriverRadarDashboard({ userProfile }: { userProfile?: any }) {
                     <div className="w-2 h-2 rounded-full bg-slate-900 shrink-0" />
                     <span className="truncate">To: {req.dropoff}</span>
                   </div>
-                  <div className="text-[11px] text-slate-400 pt-1 font-medium flex items-center gap-3">
-                    <span>📍 {req.distanceKm} km</span>
-                    <span>⏱️ {req.durationMins} mins</span>
+                  <div className="text-[11px] text-slate-400 pt-1 font-medium flex items-center gap-4">
+                    <span>Distance: {req.distanceKm} km</span>
+                    <span>Duration: {req.durationMins} mins</span>
                   </div>
                 </div>
 

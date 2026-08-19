@@ -26,16 +26,19 @@ export default function DriverPortal() {
   const [verificationStatus, setVerificationStatus] = useState<'NONE' | 'PENDING' | 'VERIFIED'>('NONE');
   const [errorMsg, setErrorMsg] = useState('');
 
-  // Check current user verification status from Supabase metadata
+  // Check current user verification status from Supabase metadata & localStorage
   useEffect(() => {
     async function checkStatus() {
       try {
+        const localCache = typeof window !== 'undefined' ? JSON.parse(localStorage.getItem('owa_user_profile') || '{}') : {};
         const { data: { session } } = await supabase.auth.getSession();
+        
         if (session?.user) {
           const meta = session.user.user_metadata || {};
-          if (meta.driverVerificationStatus) {
-            setVerificationStatus(meta.driverVerificationStatus);
-          }
+          const status = meta.driverVerificationStatus || localCache.driverVerificationStatus || (session.user.email === 'owa.ryde@gmail.com' ? 'VERIFIED' : 'NONE');
+          setVerificationStatus(status);
+        } else if (localCache.driverVerificationStatus) {
+          setVerificationStatus(localCache.driverVerificationStatus);
         }
       } catch (e) {
         console.error('Error fetching driver verification status:', e);
@@ -52,7 +55,7 @@ export default function DriverPortal() {
     setErrorMsg('');
 
     try {
-      // Save verification application directly to Supabase Cloud Metadata
+      // Save verification application directly to Supabase Cloud Metadata & Local Storage
       const driverData = {
         driverVerificationStatus: 'PENDING',
         driverDetails: {
@@ -61,9 +64,13 @@ export default function DriverPortal() {
         }
       };
 
+      if (typeof window !== 'undefined') {
+        const currentCache = JSON.parse(localStorage.getItem('owa_user_profile') || '{}');
+        localStorage.setItem('owa_user_profile', JSON.stringify({ ...currentCache, ...driverData }));
+      }
+
       await supabase.auth.updateUser({ data: driverData });
 
-      // Notify backend API if reachable
       try {
         await apiFetch('/users/upgrade-to-driver', {
           method: 'POST',
@@ -91,19 +98,19 @@ export default function DriverPortal() {
   // 1. VERIFIED DRIVER STATE
   if (verificationStatus === 'VERIFIED') {
     return (
-      <div className="flex flex-col items-center justify-center min-h-[70vh] max-w-2xl mx-auto text-center space-y-6">
+      <div className="flex flex-col items-center justify-center min-h-[70vh] max-w-2xl mx-auto text-center space-y-6 font-sans">
         <motion.div 
           initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 200, damping: 20 }}
           className="w-24 h-24 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mb-4 shadow-xl"
         >
           <UserCheck className="w-12 h-12" />
         </motion.div>
-        <h2 className="text-4xl font-black text-slate-900 tracking-tight">You Are a Verified Ówà Driver! 🎉</h2>
+        <h2 className="text-4xl font-black text-slate-900 tracking-tight">You Are a Verified Ówà Driver</h2>
         <p className="text-lg text-slate-600 font-medium leading-relaxed">
-          Your identity and vehicle documents have been officially approved by Ówà HQ Admin. You can toggle to Driver Mode anytime to accept passenger requests and publish routes!
+          Your identity and vehicle documents have been approved by Ówà HQ Admin. You can toggle to Driver Mode anytime to accept passenger requests.
         </p>
-        <Link href="/dashboard" className="mt-8 px-8 py-4 bg-blue-600 text-white font-bold rounded-2xl hover:bg-blue-700 transition-all shadow-xl">
-          Go to Dashboard
+        <Link href="/dashboard/drive" className="mt-8 px-8 py-4 bg-blue-600 text-white font-bold rounded-2xl hover:bg-blue-700 transition-all shadow-xl">
+          Launch Driver Command Center
         </Link>
       </div>
     );
@@ -112,19 +119,19 @@ export default function DriverPortal() {
   // 2. PENDING VERIFICATION STATE
   if (verificationStatus === 'PENDING') {
     return (
-      <div className="flex flex-col items-center justify-center min-h-[70vh] max-w-2xl mx-auto text-center space-y-6">
+      <div className="flex flex-col items-center justify-center min-h-[70vh] max-w-2xl mx-auto text-center space-y-6 font-sans">
         <motion.div 
           initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 200, damping: 20 }}
           className="w-24 h-24 bg-amber-100 text-amber-600 rounded-full flex items-center justify-center mb-4 shadow-xl border border-amber-200"
         >
           <Clock className="w-12 h-12" />
         </motion.div>
-        <h2 className="text-4xl font-black text-slate-900 tracking-tight">Application Under Review ⏳</h2>
+        <h2 className="text-4xl font-black text-slate-900 tracking-tight">Application Under Review</h2>
         <p className="text-lg text-slate-600 font-medium leading-relaxed">
-          Your BVN, NIN, and vehicle information have been received by **Ówà HQ Admin**. We verify all documents to maintain 100% community safety.
+          Your BVN, NIN, and vehicle information have been received by Ówà HQ Admin. We verify all documents to maintain community safety.
         </p>
         <div className="p-4 bg-amber-50 border border-amber-200 rounded-2xl text-amber-900 text-sm font-semibold max-w-md">
-          📧 You will receive an automatic email notification the moment your driver account is activated!
+          You will receive an automatic email notification the moment your driver account is activated.
         </div>
         <Link href="/dashboard" className="mt-6 px-8 py-4 bg-slate-900 text-white font-bold rounded-2xl hover:bg-slate-800 transition-colors shadow-lg">
           Return to Dashboard
@@ -143,10 +150,10 @@ export default function DriverPortal() {
           <ArrowLeft className="w-4 h-4 mr-2" /> Back
         </Link>
         <h2 className="text-3xl md:text-4xl font-black text-slate-900 tracking-tight mb-3">
-          Become an Ówà Driver 🚗⚡
+          Become an Ówà Driver
         </h2>
         <p className="text-slate-500 font-medium text-base">
-          Complete your identity verification. Drive on your terms—accept instant passenger requests or share costs on your daily commute.
+          Complete your identity verification to accept instant passenger requests or share costs on your daily commute.
         </p>
       </div>
 
@@ -262,7 +269,7 @@ export default function DriverPortal() {
                 <div>
                   <label className="block text-slate-700 font-bold text-xs uppercase tracking-wider mb-2">Car Exterior & License Plate Photo</label>
                   <div className="p-4 border-2 border-dashed border-slate-200 rounded-2xl bg-slate-50 text-center hover:bg-slate-100 transition-colors cursor-pointer">
-                    <span className="text-xs font-bold text-blue-600 block mb-1">📸 Upload Car Front & Plate Photo</span>
+                    <span className="text-xs font-bold text-blue-600 block mb-1">Upload Car Front & Plate Photo</span>
                     <span className="text-[10px] text-slate-400 font-medium">Clear photo showing license plate number</span>
                   </div>
                 </div>
@@ -270,7 +277,7 @@ export default function DriverPortal() {
                 <div>
                   <label className="block text-slate-700 font-bold text-xs uppercase tracking-wider mb-2">Proof of Ownership / AutoReg</label>
                   <div className="p-4 border-2 border-dashed border-slate-200 rounded-2xl bg-slate-50 text-center hover:bg-slate-100 transition-colors cursor-pointer">
-                    <span className="text-xs font-bold text-indigo-600 block mb-1">📄 Upload Vehicle Registration Certificate</span>
+                    <span className="text-xs font-bold text-indigo-600 block mb-1">Upload Vehicle Registration Certificate</span>
                     <span className="text-[10px] text-slate-400 font-medium">Valid Vehicle License or Inspection certificate</span>
                   </div>
                 </div>
@@ -282,7 +289,7 @@ export default function DriverPortal() {
                 </button>
                 <button 
                   onClick={handleNext}
-                  disabled={!formData.vehicleMakeModel || !formData.plateNumber || !formData.vehicleColor}
+                  disabled={!formData.vehicleMakeModel || !formData.plateNumber}
                   className="px-8 py-4 bg-slate-900 text-white font-bold rounded-2xl hover:bg-slate-800 disabled:opacity-50 transition-all shadow-lg flex items-center gap-2 text-sm"
                 >
                   Continue to Payout Bank <ChevronRight className="w-4 h-4" />
