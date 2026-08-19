@@ -260,25 +260,19 @@ export default function DriverPortal() {
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div>
-                  <label className="block text-slate-700 font-bold text-xs uppercase tracking-wider mb-2">Car Color</label>
-                  <input 
-                    type="text"
-                    placeholder="e.g. Silver / Black / White"
-                    value={formData.vehicleColor}
-                    onChange={e => setFormData({ ...formData, vehicleColor: e.target.value })}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-5 py-3.5 text-base font-bold text-slate-900 focus:outline-none focus:border-blue-600 focus:bg-white transition-all placeholder:font-normal placeholder:text-slate-400"
-                  />
+                  <label className="block text-slate-700 font-bold text-xs uppercase tracking-wider mb-2">Car Exterior & License Plate Photo</label>
+                  <div className="p-4 border-2 border-dashed border-slate-200 rounded-2xl bg-slate-50 text-center hover:bg-slate-100 transition-colors cursor-pointer">
+                    <span className="text-xs font-bold text-blue-600 block mb-1">📸 Upload Car Front & Plate Photo</span>
+                    <span className="text-[10px] text-slate-400 font-medium">Clear photo showing license plate number</span>
+                  </div>
                 </div>
 
                 <div>
-                  <label className="block text-slate-700 font-bold text-xs uppercase tracking-wider mb-2">Manufacturing Year</label>
-                  <input 
-                    type="text"
-                    placeholder="e.g. 2018"
-                    value={formData.vehicleYear}
-                    onChange={e => setFormData({ ...formData, vehicleYear: e.target.value })}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-5 py-3.5 text-base font-bold text-slate-900 focus:outline-none focus:border-blue-600 focus:bg-white transition-all placeholder:font-normal placeholder:text-slate-400"
-                  />
+                  <label className="block text-slate-700 font-bold text-xs uppercase tracking-wider mb-2">Proof of Ownership / AutoReg</label>
+                  <div className="p-4 border-2 border-dashed border-slate-200 rounded-2xl bg-slate-50 text-center hover:bg-slate-100 transition-colors cursor-pointer">
+                    <span className="text-xs font-bold text-indigo-600 block mb-1">📄 Upload Vehicle Registration Certificate</span>
+                    <span className="text-[10px] text-slate-400 font-medium">Valid Vehicle License or Inspection certificate</span>
+                  </div>
                 </div>
               </div>
 

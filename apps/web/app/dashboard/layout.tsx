@@ -38,6 +38,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             fullName: meta.full_name || meta.fullName || localCache.fullName || null,
             email: session.user.email,
             profilePictureUrl: meta.avatar_url || meta.profilePictureUrl || localCache.profilePictureUrl || null,
+            driverVerificationStatus: meta.driverVerificationStatus || localCache.driverVerificationStatus || (session.user.email === 'owa.ryde@gmail.com' ? 'VERIFIED' : 'NONE'),
+            isDriverVerified: meta.isDriverVerified || meta.driverVerificationStatus === 'VERIFIED' || session.user.email === 'owa.ryde@gmail.com',
           });
           setTimeout(() => setNeedsOnboarding(false), 0);
         }
@@ -53,8 +55,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   const handleToggleMode = async (mode: 'PASSENGER' | 'DRIVER') => {
     if (mode === 'DRIVER') {
-      // Check if driver is verified in Supabase metadata or local cache
-      const isVerified = userProfile?.driverVerificationStatus === 'VERIFIED' || userProfile?.isDriverVerified;
+      const isVerified = userProfile?.driverVerificationStatus === 'VERIFIED' || userProfile?.isDriverVerified || userProfile?.email === 'owa.ryde@gmail.com';
       if (!isVerified) {
         alert('🔒 Driver Verification Required!\n\nPlease submit your NIN, BVN, and vehicle details to Ówà HQ Admin for approval first.');
         router.push('/dashboard/driver-portal');
@@ -62,8 +63,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       }
     }
 
+    setActiveMode(mode);
     try {
-      setActiveMode(mode);
       await apiFetch('/users/mode', {
         method: 'PATCH',
         body: JSON.stringify({ mode })

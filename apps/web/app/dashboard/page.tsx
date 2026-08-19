@@ -15,9 +15,11 @@ import {
 import Link from 'next/link';
 import { apiFetch } from '../../lib/api';
 import { supabase } from '../../lib/supabase';
+import { DriverRadarDashboard } from '../../components/DriverRadarDashboard';
 
 export default function DashboardOverview() {
   const [user, setUser] = useState<any>(null);
+  const [activeMode, setActiveMode] = useState<'PASSENGER' | 'DRIVER'>('PASSENGER');
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
@@ -26,6 +28,7 @@ export default function DashboardOverview() {
         const data = await apiFetch('/users/me');
         if (data && (data.fullName || data.email)) {
           setUser(data);
+          if (data.activeMode) setActiveMode(data.activeMode);
           return;
         }
       } catch (error) {
@@ -41,6 +44,7 @@ export default function DashboardOverview() {
           setUser({
             fullName: meta.full_name || meta.fullName || localCache.fullName || null,
             email: session.user.email,
+            driverDetails: meta.driverDetails || localCache.driverDetails,
           });
         }
       } catch (sessionErr) {
@@ -51,6 +55,10 @@ export default function DashboardOverview() {
     }
     loadProfile();
   }, []);
+
+  if (activeMode === 'DRIVER') {
+    return <DriverRadarDashboard userProfile={user} />;
+  }
 
 
   const recentActivity = [
