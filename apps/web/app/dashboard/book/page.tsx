@@ -2,7 +2,23 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { MapPin, Navigation, Clock, Car, Users, ArrowRight, LocateFixed, Search, AlertTriangle } from 'lucide-react';
+import { 
+  MapPin, 
+  Navigation, 
+  Clock, 
+  Car, 
+  Users, 
+  ArrowRight, 
+  LocateFixed, 
+  Search, 
+  AlertTriangle,
+  ChevronLeft,
+  ChevronRight,
+  Minus,
+  Plus,
+  ShieldCheck,
+  Zap
+} from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { apiFetch } from '../../../lib/api';
 
@@ -32,12 +48,14 @@ export default function BookRide() {
   const [dropoffLocation, setDropoffLocation] = useState<{ lat: number; lng: number } | null>(null);
 
   const [routeInfo, setRouteInfo] = useState<{ distanceText: string; durationText: string; distanceValue: number } | null>(null);
-  const [selectedRide, setSelectedRide] = useState<'INSTANT' | 'CARPOOL' | null>(null);
+  const [selectedRide, setSelectedRide] = useState<'INSTANT' | 'CARPOOL'>('INSTANT');
+  const [offeredFare, setOfferedFare] = useState<number>(0);
 
   const [isSearching, setIsSearching] = useState(false);
   const [isDetecting, setIsDetecting] = useState(false);
   const [isMapLoaded, setIsMapLoaded] = useState(false);
   const [mapError, setMapError] = useState<string | null>(null);
+  const [isCollapsed, setIsCollapsed] = useState(false);
 
   // Default Center: Lagos, Nigeria
   const defaultCenter = { lat: 6.5244, lng: 3.3792 };
@@ -47,11 +65,10 @@ export default function BookRide() {
     let isMounted = true;
     if (typeof window === 'undefined') return;
 
-    // Global Auth Failure Handler
     (window as any).gm_authFailure = () => {
       console.error('Google Maps Auth Failure detected.');
       if (isMounted) {
-        setMapError('Google Maps Key Error: Please verify your Google Cloud Console API settings.');
+        setMapError('Google Maps Key Error: Please check your Google Cloud Console settings.');
       }
     };
 
@@ -72,8 +89,8 @@ export default function BookRide() {
             suppressMarkers: false,
             polylineOptions: {
               strokeColor: '#2563EB',
-              strokeWeight: 5,
-              strokeOpacity: 0.8,
+              strokeWeight: 6,
+              strokeOpacity: 0.9,
             },
           });
 
@@ -121,13 +138,11 @@ export default function BookRide() {
       }
     };
 
-    // If Google Maps is already on the window
     if (window.google && window.google.maps) {
       initMapInstance();
       return;
     }
 
-    // Inject Google Maps script dynamically
     const scriptId = 'google-maps-sdk-script';
     let script = document.getElementById(scriptId) as HTMLScriptElement;
 
@@ -137,9 +152,7 @@ export default function BookRide() {
       script.src = `https://maps.googleapis.com/maps/api/js?key=${GOOGLE_MAPS_API_KEY}&libraries=places,geometry`;
       script.async = true;
       script.defer = true;
-      script.onload = () => {
-        initMapInstance();
-      };
+      script.onload = () => initMapInstance();
       script.onerror = (err) => {
         console.error('Failed to load Google Maps script tag:', err);
         if (isMounted) setMapError('Failed to load Google Maps JS SDK script.');
@@ -151,13 +164,11 @@ export default function BookRide() {
 
     return () => {
       isMounted = false;
-      if (script) {
-        script.removeEventListener('load', initMapInstance);
-      }
+      if (script) script.removeEventListener('load', initMapInstance);
     };
   }, []);
 
-  // Auto-detect user current location via Geolocation API & Google Geocoder
+  // Auto-detect user location
   const handleDetectLocation = () => {
     if (typeof window !== 'undefined' && navigator.geolocation) {
       setIsDetecting(true);
@@ -190,23 +201,17 @@ export default function BookRide() {
           setPickupLocation(loc);
           setIsDetecting(false);
         },
-        (err) => {
-          console.warn('Geolocation failed:', err);
-          setIsDetecting(false);
-        },
+        () => setIsDetecting(false),
         { enableHighAccuracy: true, timeout: 10000 }
       );
     }
   };
 
-  // Run location detection once map ready
   useEffect(() => {
-    if (map) {
-      handleDetectLocation();
-    }
+    if (map) handleDetectLocation();
   }, [map]);
 
-  // Calculate Route & Render Markers/Polylines
+  // Calculate Route & Adjust Fare
   useEffect(() => {
     if (!pickupLocation || !dropoffLocation) return;
 
@@ -224,11 +229,18 @@ export default function BookRide() {
               directionsRenderer.setDirections(result);
               const leg = result.routes[0].legs[0];
               if (leg && leg.distance && leg.duration) {
+                const distKm = leg.distance.value / 1000;
                 setRouteInfo({
                   distanceText: leg.distance.text,
                   durationText: leg.duration.text,
-                  distanceValue: leg.distance.value / 1000,
+                  distanceValue: distKm,
                 });
+
+                // Set initial offered fare based on ride type
+                const baseFare = selectedRide === 'INSTANT' ? 1500 : 800;
+                const perKmRate = selectedRide === 'INSTANT' ? 300 : 150;
+                const calculated = Math.round(baseFare + distKm * perKmRate);
+                setOfferedFare(calculated);
               }
             }
           }
@@ -237,13 +249,10 @@ export default function BookRide() {
         console.error('Directions error:', e);
       }
     }
-  }, [pickupLocation, dropoffLocation, map]);
+  }, [pickupLocation, dropoffLocation, map, selectedRide]);
 
-  const calculateFare = (type: 'INSTANT' | 'CARPOOL') => {
-    if (!routeInfo) return 0;
-    const baseFare = type === 'INSTANT' ? 1500 : 800;
-    const perKmRate = type === 'INSTANT' ? 300 : 150;
-    return Math.round(baseFare + routeInfo.distanceValue * perKmRate);
+  const adjustFare = (delta: number) => {
+    setOfferedFare(prev => Math.max(500, prev + delta));
   };
 
   const handleBookRide = async () => {
@@ -259,7 +268,7 @@ export default function BookRide() {
         pickupLng: pickupLocation.lng,
         dropoffLat: dropoffLocation.lat,
         dropoffLng: dropoffLocation.lng,
-        estimatedFare: calculateFare(selectedRide),
+        estimatedFare: offeredFare,
         distanceKm: routeInfo.distanceValue,
       };
 
@@ -274,7 +283,7 @@ export default function BookRide() {
         router.push('/dashboard/rides');
       }
     } catch (err: any) {
-      console.warn('Backend ride request simulated:', err);
+      console.warn('Backend ride request notice:', err);
       setTimeout(() => {
         setIsSearching(false);
         router.push('/dashboard/overview');
@@ -283,7 +292,7 @@ export default function BookRide() {
   };
 
   return (
-    <div className="relative w-full h-[calc(100vh-5rem)] overflow-hidden bg-slate-900">
+    <div className="relative w-full h-[calc(100vh-5rem)] overflow-hidden bg-slate-950 font-sans">
       
       {/* 100% Google Maps Container */}
       <div ref={mapRef} className="absolute inset-0 w-full h-full z-0 bg-slate-900" />
@@ -298,170 +307,201 @@ export default function BookRide() {
 
       {/* Map Loading Overlay */}
       {!isMapLoaded && !mapError && (
-        <div className="absolute inset-0 z-10 flex items-center justify-center bg-slate-900/60 backdrop-blur-md">
+        <div className="absolute inset-0 z-10 flex items-center justify-center bg-slate-950/70 backdrop-blur-md">
           <div className="flex flex-col items-center gap-4">
             <div className="w-12 h-12 border-4 border-blue-500 border-t-transparent rounded-full animate-spin" />
-            <p className="text-white font-bold text-sm tracking-wide">Loading Google Maps...</p>
+            <p className="text-white font-bold text-sm tracking-wide">Loading Ówà Google Maps...</p>
           </div>
         </div>
       )}
 
-      {/* Floating Interactive Booking Panel */}
-      <div className="absolute top-6 left-6 z-20 w-full max-w-md">
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-          className="bg-white/95 backdrop-blur-2xl p-6 sm:p-8 rounded-[2.5rem] border border-white/60 shadow-[0_30px_100px_-20px_rgba(0,0,0,0.3)]"
-        >
-          <div className="flex justify-between items-center mb-6">
-            <h2 className="text-2xl font-black text-slate-900 tracking-tight">Book a Ride</h2>
-            <div className="flex items-center gap-2 px-3 py-1 bg-blue-50 border border-blue-100 rounded-full">
-              <span className="w-2 h-2 rounded-full bg-blue-600 animate-pulse" />
-              <span className="text-xs font-bold text-blue-700">Ówà Google Engine</span>
+      {/* --- PROMAX COLLAPSIBLE GLASS SIDEBAR --- */}
+      <div className="absolute top-4 left-4 md:top-6 md:left-6 z-20 transition-all duration-500">
+        
+        {/* Collapsed Floating Pill */}
+        {isCollapsed ? (
+          <motion.button
+            initial={{ scale: 0.9, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            onClick={() => setIsCollapsed(false)}
+            className="px-5 py-3.5 bg-slate-900/90 text-white backdrop-blur-xl border border-slate-700/60 rounded-full shadow-[0_20px_50px_rgba(0,0,0,0.4)] flex items-center gap-3 hover:bg-slate-900 transition-all group"
+          >
+            <div className="w-7 h-7 rounded-full bg-blue-600 flex items-center justify-center text-white">
+              <Zap className="w-4 h-4" />
             </div>
-          </div>
-
-          {/* Location Inputs */}
-          <div className="space-y-4 relative mb-6">
+            <div className="text-left pr-1">
+              <span className="text-xs font-bold block text-white">
+                {routeInfo ? `${routeInfo.distanceText} • ₦${offeredFare.toLocaleString()}` : 'Book a Ride'}
+              </span>
+              <span className="text-[10px] font-medium text-slate-400">Click to expand panel</span>
+            </div>
+            <ChevronRight className="w-5 h-5 text-slate-400 group-hover:translate-x-1 transition-transform" />
+          </motion.button>
+        ) : (
+          
+          /* Full Expanded Glass Panel */
+          <motion.div
+            initial={{ opacity: 0, x: -30 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
+            className="w-[calc(100vw-2rem)] sm:w-[380px] bg-white/90 backdrop-blur-2xl p-5 sm:p-6 rounded-[2.5rem] border border-white/70 shadow-[0_25px_80px_-15px_rgba(0,0,0,0.3)] relative"
+          >
             
-            {/* Pickup Input */}
-            <div className="relative">
-              <div className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 rounded-full border-2 border-blue-600 flex items-center justify-center">
-                <div className="w-1.5 h-1.5 rounded-full bg-blue-600" />
+            {/* Header & Hide Button */}
+            <div className="flex justify-between items-center mb-5">
+              <div className="flex items-center gap-2">
+                <h2 className="text-xl font-black text-slate-900 tracking-tight">Book a Ride</h2>
+                <span className="px-2.5 py-0.5 bg-blue-100 text-blue-700 text-[10px] font-extrabold uppercase rounded-full">Google Engine</span>
               </div>
-              <input
-                ref={pickupInputRef}
-                type="text"
-                value={pickup}
-                onChange={(e) => setPickup(e.target.value)}
-                placeholder="Enter pickup location..."
-                className="w-full pl-12 pr-12 py-4 bg-slate-50 border border-slate-200 rounded-2xl font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-600 focus:bg-white transition-all text-sm"
-              />
+
+              {/* Hide / Collapse Panel Button */}
               <button
-                onClick={handleDetectLocation}
-                disabled={isDetecting}
-                title="Use current location"
-                className="absolute right-3 top-1/2 -translate-y-1/2 p-2 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-xl transition-colors disabled:opacity-50"
+                onClick={() => setIsCollapsed(true)}
+                title="Hide panel to view full map"
+                className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-full text-xs font-bold flex items-center gap-1 transition-colors"
               >
-                <LocateFixed className={`w-5 h-5 ${isDetecting ? 'animate-spin text-blue-600' : ''}`} />
+                <ChevronLeft className="w-4 h-4" /> Hide Panel
               </button>
             </div>
 
-            {/* Connecting Indicator */}
-            <div className="absolute left-6 top-1/2 -translate-y-1/2 w-0.5 h-6 bg-slate-200 -z-0 pointer-events-none" />
-
-            {/* Dropoff Input */}
-            <div className="relative">
-              <div className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 rounded-full border-2 border-slate-900 bg-slate-900" />
-              <input
-                ref={dropoffInputRef}
-                type="text"
-                value={dropoff}
-                onChange={(e) => setDropoff(e.target.value)}
-                placeholder="Where to?"
-                className="w-full pl-12 pr-12 py-4 bg-slate-50 border border-slate-200 rounded-2xl font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-600 focus:bg-white transition-all text-sm"
-              />
-              <div className="absolute right-3 top-1/2 -translate-y-1/2 p-2 text-slate-400">
-                <Search className="w-5 h-5" />
+            {/* Pickup & Destination Search Fields */}
+            <div className="space-y-3 relative mb-5">
+              
+              {/* Pickup Input */}
+              <div className="relative">
+                <div className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 rounded-full border-2 border-blue-600 flex items-center justify-center">
+                  <div className="w-1.5 h-1.5 rounded-full bg-blue-600" />
+                </div>
+                <input
+                  ref={pickupInputRef}
+                  type="text"
+                  value={pickup}
+                  onChange={(e) => setPickup(e.target.value)}
+                  placeholder="Enter pickup location..."
+                  className="w-full pl-10 pr-10 py-3 bg-slate-50 border border-slate-200 rounded-2xl font-semibold text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-600 focus:bg-white transition-all text-xs"
+                />
+                <button
+                  onClick={handleDetectLocation}
+                  disabled={isDetecting}
+                  title="Use current location"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-xl transition-colors disabled:opacity-50"
+                >
+                  <LocateFixed className={`w-4 h-4 ${isDetecting ? 'animate-spin text-blue-600' : ''}`} />
+                </button>
               </div>
+
+              {/* Dropoff Input */}
+              <div className="relative">
+                <div className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 rounded-full border-2 border-slate-900 bg-slate-900" />
+                <input
+                  ref={dropoffInputRef}
+                  type="text"
+                  value={dropoff}
+                  onChange={(e) => setDropoff(e.target.value)}
+                  placeholder="Where to?"
+                  className="w-full pl-10 pr-10 py-3 bg-slate-50 border border-slate-200 rounded-2xl font-semibold text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-600 focus:bg-white transition-all text-xs"
+                />
+                <div className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 text-slate-400">
+                  <Search className="w-4 h-4" />
+                </div>
+              </div>
+
             </div>
 
-          </div>
-
-          {/* Route Summary */}
-          {routeInfo && (
-            <motion.div
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: 'auto' }}
-              className="p-4 bg-blue-50/50 border border-blue-100 rounded-2xl mb-6 flex justify-between items-center"
-            >
-              <div className="flex items-center gap-3">
-                <div className="p-2.5 bg-blue-600 text-white rounded-xl">
-                  <Navigation className="w-5 h-5" />
-                </div>
-                <div>
-                  <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">Distance & Time</p>
-                  <p className="text-base font-black text-slate-900">{routeInfo.distanceText} • {routeInfo.durationText}</p>
-                </div>
-              </div>
-            </motion.div>
-          )}
-
-          {/* Ride Options */}
-          {routeInfo && (
-            <div className="space-y-3 mb-6">
-              
-              {/* Instant Ride Option */}
+            {/* Ride Type Selector (Instant vs Smart Pool) */}
+            <div className="grid grid-cols-2 gap-2 mb-5">
               <button
                 onClick={() => setSelectedRide('INSTANT')}
-                className={`w-full p-4 rounded-2xl border transition-all text-left flex items-center justify-between group ${
+                className={`py-3 px-3 rounded-2xl border transition-all text-left flex items-center gap-3 ${
                   selectedRide === 'INSTANT'
-                    ? 'border-blue-600 bg-blue-50/50 shadow-md ring-2 ring-blue-600/20'
-                    : 'border-slate-200 hover:border-slate-300 bg-white'
+                    ? 'border-blue-600 bg-blue-50/60 ring-2 ring-blue-600/20'
+                    : 'border-slate-200 bg-white hover:border-slate-300'
                 }`}
               >
-                <div className="flex items-center gap-4">
-                  <div className={`p-3 rounded-xl transition-colors ${selectedRide === 'INSTANT' ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-700'}`}>
-                    <Car className="w-6 h-6" />
-                  </div>
-                  <div>
-                    <h4 className="font-bold text-slate-900 text-sm">Ówà Instant</h4>
-                    <p className="text-xs font-medium text-slate-500">Private ride • 2-4 mins pickup</p>
-                  </div>
+                <div className={`p-2 rounded-xl ${selectedRide === 'INSTANT' ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600'}`}>
+                  <Car className="w-4 h-4" />
                 </div>
-                <div className="text-right">
-                  <p className="font-black text-slate-900 text-lg">₦{calculateFare('INSTANT').toLocaleString()}</p>
+                <div>
+                  <h4 className="font-bold text-slate-900 text-xs">Ówà Instant</h4>
+                  <p className="text-[10px] text-slate-500 font-medium">Private ride</p>
                 </div>
               </button>
 
-              {/* Smart Carpool Option */}
               <button
                 onClick={() => setSelectedRide('CARPOOL')}
-                className={`w-full p-4 rounded-2xl border transition-all text-left flex items-center justify-between group ${
+                className={`py-3 px-3 rounded-2xl border transition-all text-left flex items-center gap-3 ${
                   selectedRide === 'CARPOOL'
-                    ? 'border-indigo-600 bg-indigo-50/50 shadow-md ring-2 ring-indigo-600/20'
-                    : 'border-slate-200 hover:border-slate-300 bg-white'
+                    ? 'border-indigo-600 bg-indigo-50/60 ring-2 ring-indigo-600/20'
+                    : 'border-slate-200 bg-white hover:border-slate-300'
                 }`}
               >
-                <div className="flex items-center gap-4">
-                  <div className={`p-3 rounded-xl transition-colors ${selectedRide === 'CARPOOL' ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700'}`}>
-                    <Users className="w-6 h-6" />
-                  </div>
-                  <div>
-                    <h4 className="font-bold text-slate-900 text-sm">Ówà Smart Pool</h4>
-                    <p className="text-xs font-medium text-slate-500">Shared commute • Save up to 50%</p>
-                  </div>
+                <div className={`p-2 rounded-xl ${selectedRide === 'CARPOOL' ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600'}`}>
+                  <Users className="w-4 h-4" />
                 </div>
-                <div className="text-right">
-                  <p className="font-black text-slate-900 text-lg">₦{calculateFare('CARPOOL').toLocaleString()}</p>
+                <div>
+                  <h4 className="font-bold text-slate-900 text-xs">Smart Pool</h4>
+                  <p className="text-[10px] text-slate-500 font-medium">Save up to 50%</p>
                 </div>
               </button>
-
             </div>
-          )}
 
-          {/* Book Action Button */}
-          <button
-            disabled={!selectedRide || isSearching}
-            onClick={handleBookRide}
-            className="w-full py-4 bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white font-bold rounded-2xl transition-all shadow-xl flex items-center justify-center gap-2 text-sm"
-          >
-            {isSearching ? (
-              <div className="flex items-center gap-2">
-                <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                <span>Finding Nearby Drivers...</span>
+            {/* InDrive-Style Custom Fare Bidding Controller */}
+            {routeInfo && (
+              <div className="bg-slate-900 text-white p-4 rounded-2xl mb-5 shadow-lg border border-slate-800">
+                <div className="flex justify-between items-center mb-2">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Offer Your Fare</span>
+                  <span className="text-xs font-bold text-blue-400">{routeInfo.distanceText} • {routeInfo.durationText}</span>
+                </div>
+
+                <div className="flex items-center justify-between gap-3">
+                  {/* Decrease Fare Button */}
+                  <button
+                    onClick={() => adjustFare(-200)}
+                    className="w-10 h-10 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 flex items-center justify-center text-white transition-all border border-slate-700"
+                  >
+                    <Minus className="w-4 h-4" />
+                  </button>
+
+                  {/* Fare Display */}
+                  <div className="text-center flex-1">
+                    <span className="text-2xl font-black tracking-tight text-white">₦{offeredFare.toLocaleString()}</span>
+                    <span className="block text-[9px] text-slate-400 font-medium">Recommended fare</span>
+                  </div>
+
+                  {/* Increase Fare Button */}
+                  <button
+                    onClick={() => adjustFare(200)}
+                    className="w-10 h-10 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 flex items-center justify-center text-white transition-all border border-slate-700"
+                  >
+                    <Plus className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
-            ) : (
-              <>
-                <span>Request {selectedRide ? `Ówà ${selectedRide}` : 'Ride'}</span>
-                <ArrowRight className="w-4 h-4" />
-              </>
             )}
-          </button>
 
-        </motion.div>
+            {/* Request Ride Action Button */}
+            <button
+              disabled={!routeInfo || isSearching}
+              onClick={handleBookRide}
+              className="w-full py-4 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-black rounded-2xl transition-all shadow-[0_10px_30px_rgba(37,99,235,0.3)] flex items-center justify-center gap-2 text-sm"
+            >
+              {isSearching ? (
+                <div className="flex items-center gap-2">
+                  <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                  <span>Finding Nearby Drivers...</span>
+                </div>
+              ) : (
+                <>
+                  <span>Request Ride • ₦{offeredFare.toLocaleString()}</span>
+                  <ArrowRight className="w-4 h-4" />
+                </>
+              )}
+            </button>
+
+          </motion.div>
+        )}
       </div>
+
     </div>
   );
 }
