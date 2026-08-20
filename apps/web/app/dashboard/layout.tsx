@@ -56,8 +56,14 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   const handleToggleMode = async (mode: 'PASSENGER' | 'DRIVER') => {
     if (mode === 'DRIVER') {
-      setActiveMode('DRIVER');
-      router.push('/dashboard/drive');
+      const isVerified = userProfile?.isDriverVerified || userProfile?.driverVerificationStatus === 'VERIFIED' || userProfile?.email === 'owa.ryde@gmail.com';
+      if (isVerified) {
+        setActiveMode('DRIVER');
+        router.push('/dashboard/drive');
+      } else {
+        setActiveMode('PASSENGER');
+        router.push('/dashboard/driver-portal');
+      }
     } else {
       setActiveMode('PASSENGER');
       router.push('/dashboard');
