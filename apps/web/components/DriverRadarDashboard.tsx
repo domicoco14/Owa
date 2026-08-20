@@ -32,16 +32,35 @@ export function DriverRadarDashboard({ userProfile }: { userProfile?: any }) {
   // Fetch REAL ride requests from localStorage & Backend API / Supabase
   const loadRealRideRequests = async () => {
     try {
-      // 1. Load from localStorage persistence
       let realRequests: any[] = [];
+
+      // 1. Load from Supabase Cloud Auth Metadata session
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (session?.user?.user_metadata?.active_ride_request) {
+          const cloudReq = session.user.user_metadata.active_ride_request;
+          if (cloudReq.status === 'SEARCHING' || !cloudReq.status) {
+            realRequests.push(cloudReq);
+          }
+        }
+      } catch (sErr) {
+        console.warn('Supabase cloud ride fetch notice:', sErr);
+      }
+
+      // 2. Load from localStorage persistence
       if (typeof window !== 'undefined') {
         const stored = JSON.parse(localStorage.getItem('owa_active_ride_requests') || '[]');
         if (Array.isArray(stored)) {
-          realRequests = stored.filter((r: any) => r.status === 'SEARCHING' || !r.status);
+          const searchOnly = stored.filter((r: any) => r.status === 'SEARCHING' || !r.status);
+          searchOnly.forEach((req) => {
+            if (!realRequests.some((r) => r.id === req.id)) {
+              realRequests.push(req);
+            }
+          });
         }
       }
 
-      // 2. Fetch from backend API
+      // 3. Fetch from backend API
       try {
         const apiBookings = await apiFetch('/bookings/active');
         if (Array.isArray(apiBookings) && apiBookings.length > 0) {
@@ -56,7 +75,11 @@ export function DriverRadarDashboard({ userProfile }: { userProfile?: any }) {
             status: b.status,
             createdAt: b.createdAt,
           }));
-          realRequests = [...realRequests, ...mapped];
+          mapped.forEach((m: any) => {
+            if (!realRequests.some((r) => r.id === m.id)) {
+              realRequests.push(m);
+            }
+          });
         }
       } catch (err) {
         console.warn('Backend active bookings fetch notice:', err);

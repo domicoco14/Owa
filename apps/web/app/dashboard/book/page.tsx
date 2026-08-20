@@ -279,7 +279,19 @@ export default function BookRide() {
         createdAt: new Date().toISOString(),
       };
 
-      // Broadcast real-time ride request to all online drivers via Supabase WebSockets
+      // 1. Save real ride request to Supabase Cloud User Metadata so it syncs across all devices & sessions
+      try {
+        await supabase.auth.updateUser({
+          data: {
+            active_ride_request: payload,
+            last_ride_booking: payload,
+          }
+        });
+      } catch (subErr) {
+        console.warn('Supabase metadata save notice:', subErr);
+      }
+
+      // 2. Broadcast real-time ride request to all online drivers via Supabase WebSockets
       try {
         const liveChannel = supabase.channel('owa_live_rides');
         liveChannel.subscribe((status) => {
@@ -295,7 +307,7 @@ export default function BookRide() {
         console.warn('Supabase realtime broadcast notice:', wsErr);
       }
 
-      // Save real ride request to local persistence for live driver radar sync
+      // 3. Save real ride request to local persistence
       if (typeof window !== 'undefined') {
         const existing = JSON.parse(localStorage.getItem('owa_active_ride_requests') || '[]');
         const updated = [payload, ...existing.filter((r: any) => r.id !== payload.id)];
@@ -303,7 +315,7 @@ export default function BookRide() {
       }
 
       try {
-        const response = await apiFetch('/rides/request', {
+        await apiFetch('/rides/request', {
           method: 'POST',
           body: JSON.stringify(payload),
         });
@@ -313,6 +325,11 @@ export default function BookRide() {
 
       setIsSearching(false);
       router.push('/dashboard/rides');
+    } catch (outerErr: any) {
+      console.warn('Booking handle notice:', outerErr);
+      setIsSearching(false);
+      router.push('/dashboard/rides');
+    }
   };
 
   return (

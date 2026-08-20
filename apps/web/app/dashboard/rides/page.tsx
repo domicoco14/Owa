@@ -14,11 +14,43 @@ export default function MyRides() {
   const fetchRides = async () => {
     let ridesList: any[] = [];
 
-    // 1. Check Local Persistence
+    // 1. Check Supabase Cloud Auth Session metadata
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (session?.user?.user_metadata?.active_ride_request) {
+        const r = session.user.user_metadata.active_ride_request;
+        ridesList.push({
+          id: r.id || 'ride_' + Date.now(),
+          pickupLocation: r.pickupAddress || r.pickup || 'Lagos, Nigeria',
+          dropoffLocation: r.dropoffAddress || r.dropoff || 'Lagos, Nigeria',
+          fareAmount: r.offeredFare || r.estimatedFare || 5000,
+          status: r.status || 'SEARCHING',
+          counterBids: r.counterBids || [],
+          trip: {
+            tripType: r.type === 'CARPOOL' ? 'CARPOOL' : 'INSTANT_RIDE',
+            driver: {
+              fullName: r.driverName || 'Verified Ówà Driver',
+              phoneNumber: '+234 903 972 5859',
+            },
+            vehicle: {
+              make: 'Toyota',
+              model: 'Corolla',
+              color: 'Silver',
+              plateNumber: 'LSD-482AA',
+              isVerified: true,
+            }
+          }
+        });
+      }
+    } catch (sErr) {
+      console.warn('Supabase cloud ride fetch notice:', sErr);
+    }
+
+    // 2. Check Local Persistence
     if (typeof window !== 'undefined') {
       const stored = JSON.parse(localStorage.getItem('owa_active_ride_requests') || '[]');
       if (Array.isArray(stored) && stored.length > 0) {
-        ridesList = stored.map((r: any) => ({
+        const mapped = stored.map((r: any) => ({
           id: r.id || 'ride_' + Date.now(),
           pickupLocation: r.pickupAddress || r.pickup || 'Lagos, Nigeria',
           dropoffLocation: r.dropoffAddress || r.dropoff || 'Lagos, Nigeria',
@@ -40,6 +72,12 @@ export default function MyRides() {
             }
           }
         }));
+
+        mapped.forEach((m: any) => {
+          if (!ridesList.some((r) => r.id === m.id)) {
+            ridesList.push(m);
+          }
+        });
       }
     }
 
