@@ -33,7 +33,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         const { data: { session } } = await supabase.auth.getSession();
         if (session?.user) {
           const meta = session.user.user_metadata || {};
-          const localCache = typeof window !== 'undefined' ? JSON.parse(localStorage.getItem('owa_user_profile') || '{}') : {};
+          const userCacheKey = `owa_user_profile_${session.user.id}`;
+          const localCache = typeof window !== 'undefined' ? JSON.parse(localStorage.getItem(userCacheKey) || localStorage.getItem('owa_user_profile') || '{}') : {};
           setUserProfile({
             fullName: meta.full_name || meta.fullName || localCache.fullName || null,
             email: session.user.email,

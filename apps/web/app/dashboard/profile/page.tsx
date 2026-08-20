@@ -11,7 +11,8 @@ export default function ProfilePage() {
   const [saving, setSaving] = useState(false);
   const [successMsg, setSuccessMsg] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
-  
+  const [currentUserId, setCurrentUserId] = useState<string>('');
+
   const [formData, setFormData] = useState({
     fullName: '',
     phoneNumber: '',
@@ -27,39 +28,44 @@ export default function ProfilePage() {
 
   const fetchProfile = async () => {
     try {
-      // 1. Try Backend API
-      const data = await apiFetch('/users/me');
-      if (data && (data.fullName || data.phoneNumber)) {
-        const profile = {
-          fullName: data.fullName || '',
-          phoneNumber: data.phoneNumber || '',
-          dateOfBirth: data.dateOfBirth ? new Date(data.dateOfBirth).toISOString().split('T')[0] : '',
-          gender: data.gender || '',
-          emergencyContactName: data.emergencyContactName || '',
-          emergencyContactPhone: data.emergencyContactPhone || '',
-          city: data.city || '',
-          profilePictureUrl: data.profilePictureUrl || '',
-        };
-        setFormData(profile);
-        if (typeof window !== 'undefined') {
-          localStorage.setItem('owa_user_profile', JSON.stringify(profile));
-        }
-        setLoading(false);
-        return;
-      }
-    } catch (err) {
-      console.warn('Backend profile fetch failed, using Supabase metadata & cache fallback:', err);
-    }
-
-    // 2. Supabase Auth Metadata Fallback
-    try {
+      // Get current Supabase session
       const { data: { session } } = await supabase.auth.getSession();
+      const userId = session?.user?.id || '';
+      setCurrentUserId(userId);
+
+      const meta = session?.user?.user_metadata || {};
+      const userCacheKey = userId ? `owa_user_profile_${userId}` : 'owa_user_profile';
+      const localCache = typeof window !== 'undefined' ? JSON.parse(localStorage.getItem(userCacheKey) || '{}') : {};
+
+      // 1. Try Backend API
+      try {
+        const data = await apiFetch('/users/me');
+        if (data && (data.fullName || data.email)) {
+          const profile = {
+            fullName: data.fullName || meta.full_name || meta.fullName || session?.user?.email || '',
+            phoneNumber: data.phoneNumber || meta.phoneNumber || '',
+            dateOfBirth: data.dateOfBirth ? new Date(data.dateOfBirth).toISOString().split('T')[0] : (meta.dateOfBirth || ''),
+            gender: data.gender || meta.gender || '',
+            emergencyContactName: data.emergencyContactName || meta.emergencyContactName || '',
+            emergencyContactPhone: data.emergencyContactPhone || meta.emergencyContactPhone || '',
+            city: data.city || meta.city || '',
+            profilePictureUrl: data.profilePictureUrl || meta.avatar_url || meta.profilePictureUrl || '',
+          };
+          setFormData(profile);
+          if (typeof window !== 'undefined' && userId) {
+            localStorage.setItem(userCacheKey, JSON.stringify(profile));
+          }
+          setLoading(false);
+          return;
+        }
+      } catch (err) {
+        console.warn('Backend profile fetch notice, fallback to Supabase session metadata:', err);
+      }
+
+      // 2. Supabase Auth Session Metadata (Isolated per User ID)
       if (session?.user) {
-        const meta = session.user.user_metadata || {};
-        const localCache = typeof window !== 'undefined' ? JSON.parse(localStorage.getItem('owa_user_profile') || '{}') : {};
-        
         setFormData({
-          fullName: meta.full_name || meta.fullName || localCache.fullName || '',
+          fullName: meta.full_name || meta.fullName || localCache.fullName || session.user.email || '',
           phoneNumber: meta.phoneNumber || localCache.phoneNumber || '',
           dateOfBirth: meta.dateOfBirth || localCache.dateOfBirth || '',
           gender: meta.gender || localCache.gender || '',
@@ -70,7 +76,7 @@ export default function ProfilePage() {
         });
       }
     } catch (err) {
-      console.error('Supabase profile fallback error:', err);
+      console.error('Supabase profile fetch error:', err);
     } finally {
       setLoading(false);
     }
@@ -103,13 +109,11 @@ export default function ProfilePage() {
         canvas.height = 200;
         const ctx = canvas.getContext('2d');
         if (ctx) {
-          // Center crop to square 200x200
           const minSize = Math.min(img.width, img.height);
           const startX = (img.width - minSize) / 2;
           const startY = (img.height - minSize) / 2;
           ctx.drawImage(img, startX, startY, minSize, minSize, 0, 0, 200, 200);
 
-          // Compress to lightweight JPEG (~10-15KB)
           const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.8);
           setFormData(prev => ({ ...prev, profilePictureUrl: compressedDataUrl }));
         }
@@ -126,12 +130,13 @@ export default function ProfilePage() {
     setErrorMsg('');
 
     try {
-      // 1. Save to Local Storage immediately
-      if (typeof window !== 'undefined') {
+      // 1. Save to User-Specific Local Storage
+      if (typeof window !== 'undefined' && currentUserId) {
+        localStorage.setItem(`owa_user_profile_${currentUserId}`, JSON.stringify(formData));
         localStorage.setItem('owa_user_profile', JSON.stringify(formData));
       }
 
-      // 2. Save metadata & compressed avatar to Supabase Cloud User Metadata
+      // 2. Save metadata to Supabase Cloud User Metadata (User ID isolated)
       const cleanMetadata: any = {
         full_name: formData.fullName,
         fullName: formData.fullName,
@@ -157,7 +162,7 @@ export default function ProfilePage() {
         console.warn('Backend onboard notice:', err);
       }
 
-      setSuccessMsg('Profile picture & details saved successfully!');
+      setSuccessMsg('Profile details & emergency contact saved successfully!');
       setTimeout(() => {
         setSuccessMsg('');
       }, 3000);
@@ -179,7 +184,7 @@ export default function ProfilePage() {
   }
 
   return (
-    <div className="max-w-4xl mx-auto space-y-8 pb-10">
+    <div className="max-w-4xl mx-auto space-y-8 pb-10 font-sans">
       <div className="flex items-center justify-between">
         <h1 className="text-3xl font-black text-slate-900 tracking-tight">My Profile</h1>
       </div>
@@ -228,18 +233,19 @@ export default function ProfilePage() {
 
           {/* Form Alerts */}
           {successMsg && (
-            <div className="mb-6 p-4 bg-emerald-50 text-emerald-700 rounded-2xl flex items-center gap-3 font-bold">
+            <div className="mb-6 p-4 bg-emerald-50 text-emerald-700 rounded-2xl flex items-center gap-3 font-bold text-sm">
               <CheckCircle2 className="w-5 h-5" /> {successMsg}
             </div>
           )}
           {errorMsg && (
-            <div className="mb-6 p-4 bg-red-50 text-red-700 rounded-2xl font-bold">
+            <div className="mb-6 p-4 bg-red-50 text-red-700 rounded-2xl font-bold text-sm">
               {errorMsg}
             </div>
           )}
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
             
+            {/* Personal Details */}
             <div className="space-y-6">
               <h3 className="text-xl font-black text-slate-900 border-b border-slate-100 pb-2">Personal Details</h3>
               
@@ -251,9 +257,10 @@ export default function ProfilePage() {
                     type="text"
                     name="fullName"
                     required
+                    placeholder="Enter your full name"
                     value={formData.fullName}
                     onChange={handleChange}
-                    className="w-full pl-12 pr-4 py-3 bg-slate-50/50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition-all font-semibold"
+                    className="w-full pl-12 pr-4 py-3 bg-slate-50/50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition-all font-semibold text-sm"
                   />
                 </div>
               </div>
@@ -266,9 +273,10 @@ export default function ProfilePage() {
                     type="tel"
                     name="phoneNumber"
                     required
+                    placeholder="e.g. 09039725859"
                     value={formData.phoneNumber}
                     onChange={handleChange}
-                    className="w-full pl-12 pr-4 py-3 bg-slate-50/50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition-all font-semibold"
+                    className="w-full pl-12 pr-4 py-3 bg-slate-50/50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition-all font-semibold text-sm"
                   />
                 </div>
               </div>
@@ -280,10 +288,10 @@ export default function ProfilePage() {
                   <input
                     type="text"
                     name="city"
-                    required
+                    placeholder="e.g. Yaba, Lagos"
                     value={formData.city}
                     onChange={handleChange}
-                    className="w-full pl-12 pr-4 py-3 bg-slate-50/50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition-all font-semibold"
+                    className="w-full pl-12 pr-4 py-3 bg-slate-50/50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition-all font-semibold text-sm"
                   />
                 </div>
               </div>
@@ -292,12 +300,11 @@ export default function ProfilePage() {
                 <label className="text-xs font-bold text-slate-500 uppercase">Gender</label>
                 <select
                   name="gender"
-                  required
                   value={formData.gender}
                   onChange={handleChange}
-                  className="w-full px-4 py-3 bg-slate-50/50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition-all font-semibold"
+                  className="w-full px-4 py-3 bg-slate-50/50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition-all font-semibold text-sm"
                 >
-                  <option value="" disabled>Select gender</option>
+                  <option value="">Select gender</option>
                   <option value="Male">Male</option>
                   <option value="Female">Female</option>
                   <option value="Prefer not to say">Prefer not to say</option>
@@ -311,15 +318,15 @@ export default function ProfilePage() {
                   <input
                     type="date"
                     name="dateOfBirth"
-                    required
                     value={formData.dateOfBirth}
                     onChange={handleChange}
-                    className="w-full pl-12 pr-4 py-3 bg-slate-50/50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition-all font-semibold"
+                    className="w-full pl-12 pr-4 py-3 bg-slate-50/50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition-all font-semibold text-sm"
                   />
                 </div>
               </div>
             </div>
 
+            {/* Emergency Contact */}
             <div className="space-y-6">
               <h3 className="text-xl font-black text-slate-900 border-b border-slate-100 pb-2">Emergency Contact</h3>
               
@@ -330,10 +337,10 @@ export default function ProfilePage() {
                   <input
                     type="text"
                     name="emergencyContactName"
-                    required
+                    placeholder="e.g. Olajire Akinsola"
                     value={formData.emergencyContactName}
                     onChange={handleChange}
-                    className="w-full pl-12 pr-4 py-3 bg-slate-50/50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition-all font-semibold"
+                    className="w-full pl-12 pr-4 py-3 bg-slate-50/50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition-all font-semibold text-sm"
                   />
                 </div>
               </div>
@@ -345,18 +352,18 @@ export default function ProfilePage() {
                   <input
                     type="tel"
                     name="emergencyContactPhone"
-                    required
+                    placeholder="e.g. 08054882508"
                     value={formData.emergencyContactPhone}
                     onChange={handleChange}
-                    className="w-full pl-12 pr-4 py-3 bg-slate-50/50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition-all font-semibold"
+                    className="w-full pl-12 pr-4 py-3 bg-slate-50/50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition-all font-semibold text-sm"
                   />
                 </div>
               </div>
               
               <div className="mt-8 p-6 bg-blue-50 rounded-2xl border border-blue-100/50">
                 <ShieldCheck className="w-8 h-8 text-blue-600 mb-3" />
-                <h4 className="font-bold text-slate-900 mb-1">Why do we need this?</h4>
-                <p className="text-sm text-slate-600 leading-relaxed">
+                <h4 className="font-bold text-slate-900 mb-1 text-sm">Why do we need this?</h4>
+                <p className="text-xs text-slate-600 leading-relaxed font-medium">
                   Your safety is our top priority. We only contact your emergency contact in the highly unlikely event of a critical issue during a ride.
                 </p>
               </div>
@@ -368,16 +375,16 @@ export default function ProfilePage() {
             <button
               type="submit"
               disabled={saving}
-              className="px-8 py-4 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl shadow-[0_10px_30px_rgba(37,99,235,0.2)] hover:shadow-[0_15px_40px_rgba(37,99,235,0.3)] transition-all flex items-center gap-2"
+              className="px-8 py-3.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm rounded-xl shadow-[0_10px_30px_rgba(37,99,235,0.2)] hover:shadow-[0_15px_40px_rgba(37,99,235,0.3)] transition-all flex items-center gap-2"
             >
               {saving ? (
                 <>
-                  <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                  <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
                   Saving...
                 </>
               ) : (
                 <>
-                  <Save className="w-5 h-5" /> Save Changes
+                  <Save className="w-4 h-4" /> Save Changes
                 </>
               )}
             </button>
