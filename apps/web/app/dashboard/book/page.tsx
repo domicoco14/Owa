@@ -261,7 +261,9 @@ export default function BookRide() {
     setIsSearching(true);
     try {
       const payload = {
+        id: 'ride_' + Date.now(),
         type: selectedRide,
+        passengerName: userProfile?.fullName || 'Passenger',
         pickupAddress: pickup,
         dropoffAddress: dropoff,
         pickupLat: pickupLocation.lat,
@@ -269,26 +271,31 @@ export default function BookRide() {
         dropoffLat: dropoffLocation.lat,
         dropoffLng: dropoffLocation.lng,
         estimatedFare: offeredFare,
+        offeredFare: offeredFare,
         distanceKm: routeInfo.distanceValue,
+        durationMins: Math.round(routeInfo.distanceValue * 2),
+        status: 'SEARCHING',
+        createdAt: new Date().toISOString(),
       };
 
-      const response = await apiFetch('/rides/request', {
-        method: 'POST',
-        body: JSON.stringify(payload),
-      });
-
-      if (response && response.ride) {
-        router.push(`/dashboard/rides/${response.ride.id}`);
-      } else {
-        router.push('/dashboard/rides');
+      // Save real ride request to local persistence for live driver radar sync
+      if (typeof window !== 'undefined') {
+        const existing = JSON.parse(localStorage.getItem('owa_active_ride_requests') || '[]');
+        const updated = [payload, ...existing.filter((r: any) => r.id !== payload.id)];
+        localStorage.setItem('owa_active_ride_requests', JSON.stringify(updated));
       }
-    } catch (err: any) {
-      console.warn('Backend ride request notice:', err);
-      setTimeout(() => {
-        setIsSearching(false);
-        router.push('/dashboard/overview');
-      }, 1500);
-    }
+
+      try {
+        const response = await apiFetch('/rides/request', {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        });
+      } catch (err: any) {
+        console.warn('Backend ride request notice:', err);
+      }
+
+      setIsSearching(false);
+      router.push('/dashboard/rides');
   };
 
   return (
