@@ -92,6 +92,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       <Sidebar 
         isOpen={isSidebarOpen} 
         onClose={() => setIsSidebarOpen(false)} 
+        activeMode={activeMode}
       />
 
       {/* --- MAIN CONTENT AREA --- */}
