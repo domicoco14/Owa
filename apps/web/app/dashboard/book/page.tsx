@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { apiFetch } from '../../../lib/api';
+import { supabase } from '../../../lib/supabase';
 
 const GOOGLE_MAPS_API_KEY = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || 'AIzaSyAhiKTC-sSl9I-H274jVosqCAfZ8rupVAg';
 
@@ -277,6 +278,22 @@ export default function BookRide() {
         status: 'SEARCHING',
         createdAt: new Date().toISOString(),
       };
+
+      // Broadcast real-time ride request to all online drivers via Supabase WebSockets
+      try {
+        const liveChannel = supabase.channel('owa_live_rides');
+        liveChannel.subscribe((status) => {
+          if (status === 'SUBSCRIBED') {
+            liveChannel.send({
+              type: 'broadcast',
+              event: 'NEW_RIDE_REQUEST',
+              payload: payload,
+            });
+          }
+        });
+      } catch (wsErr) {
+        console.warn('Supabase realtime broadcast notice:', wsErr);
+      }
 
       // Save real ride request to local persistence for live driver radar sync
       if (typeof window !== 'undefined') {

@@ -79,19 +79,57 @@ export function DriverRadarDashboard({ userProfile }: { userProfile?: any }) {
 
   useEffect(() => {
     loadRealRideRequests();
-    const interval = setInterval(loadRealRideRequests, 3000);
-    return () => clearInterval(interval);
+
+    // Subscribe to Supabase Realtime WebSockets for Instant Cross-Account Multi-Device Sync
+    const liveChannel = supabase.channel('owa_live_rides');
+
+    liveChannel
+      .on('broadcast', { event: 'NEW_RIDE_REQUEST' }, (eventData) => {
+        console.log('Supabase Realtime Ride Request Received:', eventData);
+        if (eventData?.payload) {
+          const newReq = eventData.payload;
+          setActiveRequests((prev) => {
+            const exists = prev.some((r) => r.id === newReq.id);
+            return exists ? prev : [newReq, ...prev];
+          });
+        }
+      })
+      .subscribe();
+
+    const interval = setInterval(loadRealRideRequests, 4000);
+
+    return () => {
+      clearInterval(interval);
+      supabase.removeChannel(liveChannel);
+    };
   }, []);
 
   const handleAccept = (request: any, finalPrice?: number) => {
+    const agreedFare = finalPrice || request.offeredFare || request.estimatedFare || 5000;
     const accepted = { 
       ...request, 
-      agreedPrice: finalPrice || request.offeredFare || request.estimatedFare || 5000,
+      agreedPrice: agreedFare,
       status: 'ACCEPTED'
     };
 
     setAcceptedRide(accepted);
     
+    // Broadcast acceptance back to passenger in real-time
+    try {
+      const liveChannel = supabase.channel('owa_live_rides');
+      liveChannel.send({
+        type: 'broadcast',
+        event: 'DRIVER_ACCEPTED',
+        payload: {
+          rideId: request.id,
+          driverName: userProfile?.fullName || 'Driver',
+          agreedFare: agreedFare,
+        }
+      });
+    } catch (e) {
+      console.warn('Realtime broadcast accept notice:', e);
+    }
+
     // Remove accepted request from active queue
     if (typeof window !== 'undefined') {
       const stored = JSON.parse(localStorage.getItem('owa_active_ride_requests') || '[]');
@@ -105,14 +143,31 @@ export function DriverRadarDashboard({ userProfile }: { userProfile?: any }) {
 
     setActiveRequests(prev => prev.filter(r => r.id !== request.id));
     setCompletedRidesCount(prev => prev + 1);
-    setTotalEarnings(prev => prev + accepted.agreedPrice);
+    setTotalEarnings(prev => prev + agreedFare);
   };
 
   const handleCounterOffer = (reqId: string, counterAmount: number) => {
     setCounterSentId(reqId);
+
+    // Broadcast counter offer to passenger in real-time
+    try {
+      const liveChannel = supabase.channel('owa_live_rides');
+      liveChannel.send({
+        type: 'broadcast',
+        event: 'DRIVER_COUNTER_BID',
+        payload: {
+          rideId: reqId,
+          driverName: userProfile?.fullName || 'Driver',
+          counterPrice: counterAmount,
+        }
+      });
+    } catch (e) {
+      console.warn('Realtime counter offer notice:', e);
+    }
+
     setTimeout(() => {
       setCounterSentId(null);
-      alert(`Counter offer of ₦${counterAmount.toLocaleString()} sent to passenger.`);
+      alert(`Counter offer of ₦${counterAmount.toLocaleString()} broadcasted live to passenger.`);
     }, 800);
   };
 
