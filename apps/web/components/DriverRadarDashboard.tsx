@@ -190,7 +190,9 @@ export function DriverRadarDashboard({ userProfile }: { userProfile?: any }) {
           </div>
           <div>
             <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Driver Rating</span>
-            <span className="text-xl md:text-2xl font-black text-amber-400">5.0 Star</span>
+            <span className="text-xl md:text-2xl font-black text-amber-400">
+              {completedRidesCount > 0 ? '5.0 Star' : 'New Driver'}
+            </span>
           </div>
           <div>
             <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Acceptance Rate</span>
