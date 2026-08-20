@@ -22,10 +22,14 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       const userCacheKey = userId ? `owa_user_profile_${userId}` : 'owa_user_profile';
       const localCache = typeof window !== 'undefined' ? JSON.parse(localStorage.getItem(userCacheKey) || localStorage.getItem('owa_user_profile') || '{}') : {};
 
+      const approvedList: any[] = typeof window !== 'undefined' ? JSON.parse(localStorage.getItem('owa_approved_drivers_list') || '[]') : [];
+      const isApprovedInAdminList = approvedList.some((d: any) => (d.email && d.email === session?.user?.email) || (d.id && d.id === userId));
+
       const isVerified = meta.isDriverVerified || 
         meta.driverVerificationStatus === 'VERIFIED' || 
         localCache.isDriverVerified || 
         localCache.driverVerificationStatus === 'VERIFIED' || 
+        isApprovedInAdminList ||
         session?.user?.email === 'owa.ryde@gmail.com';
 
       const status = isVerified ? 'VERIFIED' : (meta.driverVerificationStatus || localCache.driverVerificationStatus || 'NONE');
