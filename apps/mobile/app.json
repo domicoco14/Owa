@@ -8,11 +8,13 @@
     "userInterfaceStyle": "dark",
     "ios": {
       "supportsTablet": true,
+      "bundleIdentifier": "com.owa.ryde",
       "config": {
-        "googleMapsApiKey": "AIzaSyD8Eto4XzEiPDqwuGXYmC47ze6tb8v0Y2o"
+        "googleMapsApiKey": "AIzaSyAhiKTC-sSl9I-H274jVosqCAfZ8rupVAg"
       }
     },
     "android": {
+      "package": "com.owa.ryde",
       "adaptiveIcon": {
         "backgroundColor": "#0B0F19",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -21,7 +23,7 @@
       },
       "config": {
         "googleMaps": {
-          "apiKey": "AIzaSyD8Eto4XzEiPDqwuGXYmC47ze6tb8v0Y2o"
+          "apiKey": "AIzaSyAhiKTC-sSl9I-H274jVosqCAfZ8rupVAg"
         }
       },
       "predictiveBackGestureEnabled": false
