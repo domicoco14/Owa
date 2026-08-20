@@ -36,7 +36,7 @@ export const driverNavigation = [
   { name: 'My Rides', href: '/dashboard/rides', icon: Car },
   { name: 'Wallet & Payouts', href: '/dashboard/wallet', icon: Wallet },
   { name: 'My Profile', href: '/dashboard/profile', icon: User },
-  { name: 'Vehicle Details', href: '/dashboard/driver-portal', icon: ShieldCheck },
+  { name: 'Vehicle Details', href: '/dashboard/vehicle', icon: ShieldCheck },
   { name: 'Settings', href: '/dashboard/settings', icon: Settings },
 ];
 
