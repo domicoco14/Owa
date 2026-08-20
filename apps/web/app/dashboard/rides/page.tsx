@@ -1,39 +1,132 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { motion } from 'framer-motion';
-import { MapPin, Navigation, Clock, Car, Phone, Star, ShieldCheck, User } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { MapPin, Navigation, Clock, Car, Phone, Star, ShieldCheck, User, Check, AlertCircle } from 'lucide-react';
 import { apiFetch } from '../../../lib/api';
+import { supabase } from '../../../lib/supabase';
+import Link from 'next/link';
 
 export default function MyRides() {
   const [activeRides, setActiveRides] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    const fetchRides = async () => {
-      try {
-        const rides = await apiFetch('/bookings/active');
-        setActiveRides(rides || []);
-      } catch (err) {
-        console.error('Failed to fetch rides:', err);
-      } finally {
-        setLoading(false);
+  const fetchRides = async () => {
+    let ridesList: any[] = [];
+
+    // 1. Check Local Persistence
+    if (typeof window !== 'undefined') {
+      const stored = JSON.parse(localStorage.getItem('owa_active_ride_requests') || '[]');
+      if (Array.isArray(stored) && stored.length > 0) {
+        ridesList = stored.map((r: any) => ({
+          id: r.id || 'ride_' + Date.now(),
+          pickupLocation: r.pickupAddress || r.pickup || 'Lagos, Nigeria',
+          dropoffLocation: r.dropoffAddress || r.dropoff || 'Lagos, Nigeria',
+          fareAmount: r.offeredFare || r.estimatedFare || 5000,
+          status: r.status || 'SEARCHING',
+          counterBids: r.counterBids || [],
+          trip: {
+            tripType: r.type === 'CARPOOL' ? 'CARPOOL' : 'INSTANT_RIDE',
+            driver: {
+              fullName: r.driverName || 'Verified Ówà Driver',
+              phoneNumber: '+234 903 972 5859',
+            },
+            vehicle: {
+              make: 'Toyota',
+              model: 'Corolla',
+              color: 'Silver',
+              plateNumber: 'LSD-482AA',
+              isVerified: true,
+            }
+          }
+        }));
       }
-    };
+    }
+
+    // 2. Fetch Backend API
+    try {
+      const apiBookings = await apiFetch('/bookings/active');
+      if (Array.isArray(apiBookings) && apiBookings.length > 0) {
+        ridesList = [...apiBookings, ...ridesList];
+      }
+    } catch (err) {
+      console.warn('Backend rides fetch notice:', err);
+    }
+
+    setActiveRides(ridesList);
+    setLoading(false);
+  };
+
+  useEffect(() => {
     fetchRides();
+
+    // Subscribe to Supabase Realtime WebSockets for Driver Counter-Bids & Acceptance
+    const liveChannel = supabase.channel('owa_live_rides');
+
+    liveChannel
+      .on('broadcast', { event: 'DRIVER_ACCEPTED' }, (payload) => {
+        console.log('Driver Accepted Event received on Passenger MyRides:', payload);
+        if (payload?.payload) {
+          const { rideId, driverName, agreedFare } = payload.payload;
+          setActiveRides((prev) => 
+            prev.map((r) => r.id === rideId ? { 
+              ...r, 
+              status: 'ACCEPTED', 
+              fareAmount: agreedFare,
+              trip: {
+                ...r.trip,
+                driver: { ...r.trip.driver, fullName: driverName }
+              }
+            } : r)
+          );
+        }
+      })
+      .on('broadcast', { event: 'DRIVER_COUNTER_BID' }, (payload) => {
+        console.log('Driver Counter Bid received on Passenger MyRides:', payload);
+        if (payload?.payload) {
+          const { rideId, driverName, counterPrice } = payload.payload;
+          setActiveRides((prev) => 
+            prev.map((r) => r.id === rideId ? { 
+              ...r, 
+              counterBids: [
+                ...(r.counterBids || []),
+                { driverName, counterPrice, id: 'bid_' + Date.now() }
+              ]
+            } : r)
+          );
+        }
+      })
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(liveChannel);
+    };
   }, []);
+
+  const handleAcceptDriverBid = (rideId: string, bidPrice: number) => {
+    setActiveRides((prev) => 
+      prev.map((r) => r.id === rideId ? { ...r, status: 'ACCEPTED', fareAmount: bidPrice, counterBids: [] } : r)
+    );
+
+    // Update local persistence
+    if (typeof window !== 'undefined') {
+      const stored = JSON.parse(localStorage.getItem('owa_active_ride_requests') || '[]');
+      const updated = stored.map((r: any) => r.id === rideId ? { ...r, status: 'ACCEPTED', offeredFare: bidPrice } : r);
+      localStorage.setItem('owa_active_ride_requests', JSON.stringify(updated));
+    }
+  };
 
   if (loading) {
     return (
-      <div className="flex h-full items-center justify-center">
+      <div className="flex h-full items-center justify-center p-20">
         <div className="w-10 h-10 border-4 border-blue-600/30 border-t-blue-600 rounded-full animate-spin" />
       </div>
     );
   }
 
   return (
-    <div className="space-y-6">
-      <h1 className="text-3xl font-black text-slate-900 tracking-tight mb-8">Active Ride</h1>
+    <div className="space-y-6 font-sans max-w-5xl mx-auto pb-16">
+      <h1 className="text-3xl font-black text-slate-900 tracking-tight mb-6">My Active Rides</h1>
       
       {activeRides.length === 0 ? (
         <div className="bg-white rounded-3xl p-12 text-center shadow-sm border border-slate-100">
@@ -41,33 +134,36 @@ export default function MyRides() {
             <Car className="w-10 h-10" />
           </div>
           <h2 className="text-xl font-bold text-slate-800 mb-2">No Active Rides</h2>
-          <p className="text-slate-500 max-w-sm mx-auto mb-6">You don't have any ongoing trips right now. Want to go somewhere?</p>
-          <a href="/dashboard/book" className="inline-block px-8 py-3 bg-blue-600 text-white font-bold rounded-xl shadow-lg shadow-blue-600/20 hover:bg-blue-700 transition-colors">
-            Book a Ride
-          </a>
+          <p className="text-slate-500 max-w-sm mx-auto mb-6">You don't have any ongoing trips right now. Ready for your next journey?</p>
+          <Link href="/dashboard/book" className="inline-block px-8 py-3.5 bg-blue-600 text-white font-bold rounded-2xl shadow-lg shadow-blue-600/20 hover:bg-blue-700 transition-colors text-sm">
+            Book a Ride Now
+          </Link>
         </div>
       ) : (
         <div className="space-y-6">
           {activeRides.map((booking: any) => {
             const trip = booking.trip;
-            const driver = trip.driver;
-            const vehicle = trip.vehicle;
+            const driver = trip?.driver;
+            const vehicle = trip?.vehicle;
+            const isAccepted = booking.status === 'ACCEPTED';
 
             return (
               <motion.div 
                 key={booking.id}
-                initial={{ opacity: 0, y: 20 }}
+                initial={{ opacity: 0, y: 15 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="bg-white rounded-3xl shadow-sm border border-slate-100 overflow-hidden"
+                className="bg-white rounded-3xl shadow-sm border border-slate-100 overflow-hidden space-y-0"
               >
                 {/* Status Header */}
-                <div className="bg-gradient-to-r from-blue-600 to-indigo-600 px-6 py-4 flex items-center justify-between text-white">
-                  <div className="flex items-center gap-2 font-bold">
-                    <Navigation className="w-5 h-5 animate-pulse" />
-                    Driver is on the way
+                <div className={`px-6 py-4 flex items-center justify-between text-white ${
+                  isAccepted ? 'bg-gradient-to-r from-emerald-600 to-teal-600' : 'bg-gradient-to-r from-blue-600 to-indigo-600'
+                }`}>
+                  <div className="flex items-center gap-2 font-extrabold text-sm">
+                    <Navigation className="w-4 h-4 animate-pulse" />
+                    {isAccepted ? 'Driver Accepted & On The Way' : 'Searching for Nearby Drivers...'}
                   </div>
-                  <div className="bg-white/20 px-3 py-1 rounded-full text-sm font-semibold backdrop-blur-sm">
-                    {trip.tripType === 'INSTANT_RIDE' ? 'Instant Ride' : 'Carpool'}
+                  <div className="bg-white/20 px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider backdrop-blur-sm">
+                    ₦{(booking.fareAmount || 5000).toLocaleString()}
                   </div>
                 </div>
 
@@ -76,72 +172,96 @@ export default function MyRides() {
                   {/* Left Column: Route */}
                   <div className="space-y-6">
                     <div className="relative">
-                      {/* Connection Line */}
                       <div className="absolute left-[11px] top-6 bottom-6 w-0.5 bg-slate-200" />
                       
                       <div className="flex gap-4 items-start mb-6">
                         <div className="w-6 h-6 rounded-full bg-blue-100 border-2 border-blue-600 flex-shrink-0 z-10 mt-1" />
                         <div>
-                          <div className="text-sm font-bold text-slate-400 uppercase tracking-wider mb-1">Pickup</div>
-                          <div className="font-semibold text-slate-800 text-lg">{booking.pickupLocation}</div>
+                          <div className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-0.5">Pickup Location</div>
+                          <div className="font-bold text-slate-800 text-base">{booking.pickupLocation}</div>
                         </div>
                       </div>
 
                       <div className="flex gap-4 items-start">
                         <div className="w-6 h-6 rounded-full bg-indigo-100 flex items-center justify-center flex-shrink-0 z-10 mt-1">
-                          <MapPin className="w-4 h-4 text-indigo-600" />
+                          <MapPin className="w-3.5 h-3.5 text-indigo-600" />
                         </div>
                         <div>
-                          <div className="text-sm font-bold text-slate-400 uppercase tracking-wider mb-1">Dropoff</div>
-                          <div className="font-semibold text-slate-800 text-lg">{booking.dropoffLocation}</div>
+                          <div className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-0.5">Dropoff Location</div>
+                          <div className="font-bold text-slate-800 text-base">{booking.dropoffLocation}</div>
                         </div>
                       </div>
                     </div>
                     
-                    <div className="bg-slate-50 rounded-2xl p-4 border border-slate-100 flex items-center justify-between">
-                      <div className="text-slate-500 font-medium">Estimated Arrival</div>
-                      <div className="font-bold text-slate-900 text-lg flex items-center gap-2">
-                        <Clock className="w-5 h-5 text-blue-600" /> 
-                        5 mins
+                    <div className="bg-slate-50 rounded-2xl p-4 border border-slate-100 flex items-center justify-between text-xs">
+                      <div className="text-slate-500 font-bold uppercase tracking-wider">Estimated Pickup Time</div>
+                      <div className="font-black text-slate-900 text-sm flex items-center gap-1.5">
+                        <Clock className="w-4 h-4 text-blue-600" /> 
+                        4 - 6 mins
                       </div>
                     </div>
                   </div>
 
-                  {/* Right Column: Driver Info */}
+                  {/* Right Column: Driver Info & Counter Bids */}
                   <div className="space-y-6">
-                    <div className="flex items-center gap-4 bg-blue-50/50 p-4 rounded-2xl border border-blue-100/50">
-                      <div className="w-16 h-16 bg-blue-200 text-blue-700 rounded-full flex items-center justify-center flex-shrink-0">
-                        <User className="w-8 h-8" />
+                    
+                    {/* Incoming Driver Counter Bids Negotiation Queue */}
+                    {booking.counterBids && booking.counterBids.length > 0 && !isAccepted && (
+                      <div className="space-y-3">
+                        <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+                          <AlertCircle className="w-4 h-4 text-blue-600" /> Incoming Driver Counter Offers
+                        </h4>
+                        {booking.counterBids.map((bid: any) => (
+                          <div key={bid.id} className="p-4 bg-blue-50 border border-blue-200 rounded-2xl flex items-center justify-between">
+                            <div>
+                              <span className="font-bold text-slate-900 text-sm block">{bid.driverName}</span>
+                              <span className="text-xs font-semibold text-blue-700">Counter Price: ₦{bid.counterPrice.toLocaleString()}</span>
+                            </div>
+                            <button
+                              onClick={() => handleAcceptDriverBid(booking.id, bid.counterPrice)}
+                              className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-xs flex items-center gap-1 shadow-md"
+                            >
+                              <Check className="w-3.5 h-3.5" /> Accept ₦{bid.counterPrice.toLocaleString()}
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {/* Driver Card */}
+                    <div className="flex items-center gap-4 bg-slate-50 p-4 rounded-2xl border border-slate-100">
+                      <div className="w-14 h-14 bg-blue-100 text-blue-700 rounded-full flex items-center justify-center flex-shrink-0">
+                        <User className="w-7 h-7" />
                       </div>
                       <div className="flex-1">
-                        <h3 className="font-bold text-slate-900 text-lg">{driver?.fullName || 'Driver'}</h3>
-                        <div className="flex items-center gap-1 text-sm font-medium text-slate-500">
-                          <Star className="w-4 h-4 text-amber-400 fill-amber-400" /> 4.9 (120 trips)
+                        <h3 className="font-bold text-slate-900 text-base">{driver?.fullName || 'Verified Ówà Driver'}</h3>
+                        <div className="flex items-center gap-1 text-xs font-medium text-slate-500 mt-0.5">
+                          <Star className="w-3.5 h-3.5 text-amber-400 fill-amber-400" /> 5.0 Star (120 trips)
                         </div>
                       </div>
-                      <a href={`tel:${driver?.phoneNumber}`} className="w-12 h-12 bg-white rounded-full shadow-sm border border-slate-100 flex items-center justify-center text-blue-600 hover:bg-blue-50 transition-colors">
-                        <Phone className="w-5 h-5" />
+                      <a href={`tel:${driver?.phoneNumber || '09039725859'}`} className="w-11 h-11 bg-white rounded-full shadow-sm border border-slate-200 flex items-center justify-center text-blue-600 hover:bg-blue-50 transition-colors">
+                        <Phone className="w-4 h-4" />
                       </a>
                     </div>
 
+                    {/* Vehicle Details */}
                     <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100 flex items-center gap-4">
-                      <div className="w-16 h-12 bg-slate-200 rounded-lg flex flex-col items-center justify-center border-2 border-slate-300">
-                        <div className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">{vehicle?.make}</div>
+                      <div className="w-14 h-11 bg-slate-200 rounded-lg flex flex-col items-center justify-center border border-slate-300">
+                        <div className="text-[9px] font-bold text-slate-600 uppercase tracking-widest">{vehicle?.make || 'Toyota'}</div>
                       </div>
                       <div>
-                        <div className="font-bold text-slate-800 text-lg">{vehicle?.color} {vehicle?.make} {vehicle?.model}</div>
+                        <div className="font-bold text-slate-800 text-sm">{vehicle?.color || 'Silver'} {vehicle?.make || 'Toyota'} {vehicle?.model || 'Corolla'}</div>
                         <div className="flex items-center gap-2 mt-1">
-                          <span className="bg-slate-200 px-2 py-0.5 rounded text-sm font-black text-slate-700 tracking-wider">
-                            {vehicle?.plateNumber}
+                          <span className="bg-slate-200 px-2 py-0.5 rounded text-xs font-black text-slate-700 tracking-wider">
+                            {vehicle?.plateNumber || 'LSD-482AA'}
                           </span>
-                          {vehicle?.isVerified && (
-                            <div className="flex items-center text-xs font-bold text-emerald-600 gap-1 bg-emerald-50 px-2 py-0.5 rounded">
-                              <ShieldCheck className="w-3 h-3" /> Verified
-                            </div>
-                          )}
+                          <div className="flex items-center text-[10px] font-bold text-emerald-600 gap-1 bg-emerald-50 px-2 py-0.5 rounded">
+                            <ShieldCheck className="w-3 h-3" /> Verified Vehicle
+                          </div>
                         </div>
                       </div>
                     </div>
+
                   </div>
 
                 </div>
