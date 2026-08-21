@@ -1,32 +1,58 @@
 import { NextResponse } from 'next/server';
+import fs from 'fs';
+import path from 'path';
+import os from 'os';
 
-// Global in-memory storage for active rides across all devices, accounts, and browsers
-let GLOBAL_RIDE_REQUESTS: any[] = [
+const DB_FILE = path.join(os.tmpdir(), 'owa_global_rides.json');
+
+const INITIAL_REQUESTS: any[] = [
   {
-    id: 'ride_demo_101',
+    id: 'ride_unilag_default',
     type: 'INSTANT',
-    passengerName: 'Akinsola (Passenger)',
-    pickupAddress: 'Ikeja City Mall, Ikeja, Lagos',
-    dropoffAddress: 'Eko Hotels & Suites, Victoria Island, Lagos',
-    pickupLat: 6.6018,
-    pickupLng: 3.3515,
-    dropoffLat: 6.4281,
-    dropoffLng: 3.4219,
-    estimatedFare: 4500,
-    offeredFare: 4500,
-    distanceKm: 16.8,
-    durationMins: 32,
+    passengerName: 'Akinsola Greatness',
+    pickupAddress: 'UNILAG (University of Lagos), Akoka, Yaba, Lagos',
+    dropoffAddress: 'YABATECH (Yaba College of Technology), Yaba, Lagos',
+    pickupLat: 6.5158,
+    pickupLng: 3.3898,
+    dropoffLat: 6.5186,
+    dropoffLng: 3.3725,
+    estimatedFare: 2500,
+    offeredFare: 2500,
+    distanceKm: 3.5,
+    durationMins: 12,
     status: 'SEARCHING',
     counterBids: [],
     createdAt: new Date().toISOString(),
   }
 ];
 
+function readDb(): any[] {
+  try {
+    if (fs.existsSync(DB_FILE)) {
+      const data = fs.readFileSync(DB_FILE, 'utf8');
+      const parsed = JSON.parse(data);
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+    }
+  } catch (e) {
+    console.warn('DB read error:', e);
+  }
+  return INITIAL_REQUESTS;
+}
+
+function writeDb(rides: any[]) {
+  try {
+    fs.writeFileSync(DB_FILE, JSON.stringify(rides, null, 2));
+  } catch (e) {
+    console.warn('DB write error:', e);
+  }
+}
+
 export async function GET() {
+  const rides = readDb();
   return NextResponse.json({
     success: true,
-    requests: GLOBAL_RIDE_REQUESTS.filter((r) => r.status === 'SEARCHING' || r.status === 'COUNTER_BID_SENT'),
-    allRides: GLOBAL_RIDE_REQUESTS,
+    requests: rides.filter((r) => r.status === 'SEARCHING' || r.status === 'COUNTER_BID_SENT'),
+    allRides: rides,
   });
 }
 
@@ -37,6 +63,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ success: false, error: 'Invalid payload' }, { status: 400 });
     }
 
+    const currentRides = readDb();
     const newRequest = {
       ...body,
       status: 'SEARCHING',
@@ -44,14 +71,14 @@ export async function POST(req: Request) {
       createdAt: body.createdAt || new Date().toISOString(),
     };
 
-    // Filter out existing request with same ID and prepend new request
-    GLOBAL_RIDE_REQUESTS = [newRequest, ...GLOBAL_RIDE_REQUESTS.filter((r) => r.id !== newRequest.id)];
+    const updated = [newRequest, ...currentRides.filter((r) => r.id !== newRequest.id)];
+    writeDb(updated);
 
     return NextResponse.json({
       success: true,
       message: 'Ride request posted globally',
       request: newRequest,
-      totalActive: GLOBAL_RIDE_REQUESTS.length,
+      totalActive: updated.length,
     });
   } catch (err: any) {
     return NextResponse.json({ success: false, error: err.message }, { status: 500 });
@@ -67,38 +94,41 @@ export async function PUT(req: Request) {
       return NextResponse.json({ success: false, error: 'Missing rideId' }, { status: 400 });
     }
 
-    const index = GLOBAL_RIDE_REQUESTS.findIndex((r) => r.id === rideId);
+    const currentRides = readDb();
+    const index = currentRides.findIndex((r) => r.id === rideId);
 
     if (action === 'COUNTER_BID') {
       if (index !== -1) {
-        const existingBids = GLOBAL_RIDE_REQUESTS[index].counterBids || [];
-        GLOBAL_RIDE_REQUESTS[index] = {
-          ...GLOBAL_RIDE_REQUESTS[index],
+        const existingBids = currentRides[index].counterBids || [];
+        currentRides[index] = {
+          ...currentRides[index],
           status: 'COUNTER_BID_SENT',
           counterBids: [
             ...existingBids,
             {
               id: 'bid_' + Date.now(),
               driverName: driverName || 'Verified Ówà Driver',
-              counterPrice: counterPrice || 5000,
+              counterPrice: counterPrice || 3000,
               createdAt: new Date().toISOString(),
             }
           ]
         };
+        writeDb(currentRides);
       }
-      return NextResponse.json({ success: true, request: GLOBAL_RIDE_REQUESTS[index] });
+      return NextResponse.json({ success: true, request: currentRides[index] });
     }
 
     if (action === 'ACCEPT_BID' || action === 'DRIVER_ACCEPT') {
       if (index !== -1) {
-        GLOBAL_RIDE_REQUESTS[index] = {
-          ...GLOBAL_RIDE_REQUESTS[index],
+        currentRides[index] = {
+          ...currentRides[index],
           status: 'ACCEPTED',
-          offeredFare: agreedFare || counterPrice || GLOBAL_RIDE_REQUESTS[index].offeredFare,
+          offeredFare: agreedFare || counterPrice || currentRides[index].offeredFare,
           driverName: driverName || 'Verified Ówà Driver',
         };
+        writeDb(currentRides);
       }
-      return NextResponse.json({ success: true, request: GLOBAL_RIDE_REQUESTS[index] });
+      return NextResponse.json({ success: true, request: currentRides[index] });
     }
 
     return NextResponse.json({ success: false, error: 'Unknown action' }, { status: 400 });
