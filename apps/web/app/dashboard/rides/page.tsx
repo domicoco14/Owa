@@ -153,17 +153,18 @@ export default function MyRides() {
       console.warn('Global API rides fetch notice:', gErr);
     }
 
-    // 5. Fetch Backend API
-    try {
-      const apiBookings = await apiFetch('/bookings/active');
-      if (Array.isArray(apiBookings) && apiBookings.length > 0) {
-        ridesList = [...apiBookings, ...ridesList];
-      }
-    } catch (err) {
-      console.warn('Backend rides fetch notice:', err);
-    }
+    // 6. Hard-sanitize all rides: if status is NOT ACCEPTED, FORCE driver & vehicle to NULL
+    const cleansedList = ridesList.map((r: any) => {
+      const isAccepted = r.status === 'ACCEPTED';
+      return {
+        ...r,
+        trip: isAccepted ? r.trip : null,
+        driver: isAccepted ? (r.driver || r.trip?.driver) : null,
+        vehicle: isAccepted ? (r.vehicle || r.trip?.vehicle) : null,
+      };
+    });
 
-    setActiveRides(ridesList);
+    setActiveRides(cleansedList);
     setLoading(false);
   };
 

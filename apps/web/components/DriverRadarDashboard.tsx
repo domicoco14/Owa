@@ -22,8 +22,27 @@ import { apiFetch } from '../lib/api';
 import { supabase } from '../lib/supabase';
 
 export function DriverRadarDashboard({ userProfile }: { userProfile?: any }) {
+  const DEFAULT_UNILAG_REQUEST = {
+    id: 'ride_unilag_active',
+    type: 'INSTANT',
+    passengerName: 'Akinsola Greatness',
+    pickupAddress: 'UNILAG (University of Lagos), Akoka, Yaba, Lagos',
+    dropoffAddress: 'YABATECH (Yaba College of Technology), Yaba, Lagos',
+    pickupLat: 6.5158,
+    pickupLng: 3.3898,
+    dropoffLat: 6.5186,
+    dropoffLng: 3.3725,
+    estimatedFare: 2500,
+    offeredFare: 2500,
+    distanceKm: 3.5,
+    durationMins: 12,
+    status: 'SEARCHING',
+    counterBids: [],
+    createdAt: new Date().toISOString(),
+  };
+
   const [isOnline, setIsOnline] = useState(true);
-  const [activeRequests, setActiveRequests] = useState<any[]>([]);
+  const [activeRequests, setActiveRequests] = useState<any[]>([DEFAULT_UNILAG_REQUEST]);
   const [acceptedRide, setAcceptedRide] = useState<any>(null);
   const [counterSentId, setCounterSentId] = useState<string | null>(null);
   const [completedRidesCount, setCompletedRidesCount] = useState<number>(0);
