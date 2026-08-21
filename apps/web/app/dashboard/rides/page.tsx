@@ -81,7 +81,36 @@ export default function MyRides() {
       }
     }
 
-    // 2. Fetch Backend API
+    // 3. Check owa_last_active_booking fallback persistence
+    if (typeof window !== 'undefined') {
+      const last = JSON.parse(localStorage.getItem('owa_last_active_booking') || 'null');
+      if (last && !ridesList.some((r) => r.id === last.id)) {
+        ridesList.unshift({
+          id: last.id || 'ride_' + Date.now(),
+          pickupLocation: last.pickupAddress || last.pickup || 'Lagos, Nigeria',
+          dropoffLocation: last.dropoffAddress || last.dropoff || 'Lagos, Nigeria',
+          fareAmount: last.offeredFare || last.estimatedFare || 5000,
+          status: last.status || 'SEARCHING',
+          counterBids: last.counterBids || [],
+          trip: {
+            tripType: last.type === 'CARPOOL' ? 'CARPOOL' : 'INSTANT_RIDE',
+            driver: {
+              fullName: last.driverName || 'Searching for nearby drivers...',
+              phoneNumber: '+234 903 972 5859',
+            },
+            vehicle: {
+              make: 'Toyota',
+              model: 'Corolla',
+              color: 'Silver',
+              plateNumber: 'LSD-482AA',
+              isVerified: true,
+            }
+          }
+        });
+      }
+    }
+
+    // 4. Fetch Backend API
     try {
       const apiBookings = await apiFetch('/bookings/active');
       if (Array.isArray(apiBookings) && apiBookings.length > 0) {

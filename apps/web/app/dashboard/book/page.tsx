@@ -286,16 +286,12 @@ export default function BookRide() {
         createdAt: new Date().toISOString(),
       };
 
-      // 1. Save real ride request to Supabase Cloud User Metadata so it syncs across all devices & sessions
-      try {
-        await supabase.auth.updateUser({
-          data: {
-            active_ride_request: payload,
-            last_ride_booking: payload,
-          }
-        });
-      } catch (subErr) {
-        console.warn('Supabase metadata save notice:', subErr);
+      // 1. Save IMMEDIATELY to local persistence so navigation NEVER loses active ride state
+      if (typeof window !== 'undefined') {
+        const existing = JSON.parse(localStorage.getItem('owa_active_ride_requests') || '[]');
+        const updated = [payload, ...existing.filter((r: any) => r.id !== payload.id)];
+        localStorage.setItem('owa_active_ride_requests', JSON.stringify(updated));
+        localStorage.setItem('owa_last_active_booking', JSON.stringify(payload));
       }
 
       // 2. Broadcast real-time ride request to all online drivers via Supabase WebSockets
@@ -314,11 +310,16 @@ export default function BookRide() {
         console.warn('Supabase realtime broadcast notice:', wsErr);
       }
 
-      // 3. Save real ride request to local persistence
-      if (typeof window !== 'undefined') {
-        const existing = JSON.parse(localStorage.getItem('owa_active_ride_requests') || '[]');
-        const updated = [payload, ...existing.filter((r: any) => r.id !== payload.id)];
-        localStorage.setItem('owa_active_ride_requests', JSON.stringify(updated));
+      // 3. Save real ride request to Supabase Cloud User Metadata
+      try {
+        await supabase.auth.updateUser({
+          data: {
+            active_ride_request: payload,
+            last_ride_booking: payload,
+          }
+        });
+      } catch (subErr) {
+        console.warn('Supabase metadata save notice:', subErr);
       }
 
       try {

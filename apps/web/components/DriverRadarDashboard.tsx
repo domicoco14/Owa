@@ -47,7 +47,7 @@ export function DriverRadarDashboard({ userProfile }: { userProfile?: any }) {
         console.warn('Supabase cloud ride fetch notice:', sErr);
       }
 
-      // 2. Load from localStorage persistence
+      // 2. Load from localStorage persistence & last booking fallback
       if (typeof window !== 'undefined') {
         const stored = JSON.parse(localStorage.getItem('owa_active_ride_requests') || '[]');
         if (Array.isArray(stored)) {
@@ -57,6 +57,13 @@ export function DriverRadarDashboard({ userProfile }: { userProfile?: any }) {
               realRequests.push(req);
             }
           });
+        }
+
+        const lastBooking = JSON.parse(localStorage.getItem('owa_last_active_booking') || 'null');
+        if (lastBooking && (lastBooking.status === 'SEARCHING' || !lastBooking.status)) {
+          if (!realRequests.some((r) => r.id === lastBooking.id)) {
+            realRequests.unshift(lastBooking);
+          }
         }
       }
 
