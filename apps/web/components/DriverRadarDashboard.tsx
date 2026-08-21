@@ -100,11 +100,14 @@ export function DriverRadarDashboard({ userProfile }: { userProfile?: any }) {
     }
   };
 
+  const channelRef = React.useRef<any>(null);
+
   useEffect(() => {
     loadRealRideRequests();
 
     // Subscribe to Supabase Realtime WebSockets for Instant Cross-Account Multi-Device Sync
-    const liveChannel = supabase.channel('owa_live_rides');
+    const liveChannel = supabase.channel('owa_live_rides_v2');
+    channelRef.current = liveChannel;
 
     liveChannel
       .on('broadcast', { event: 'NEW_RIDE_REQUEST' }, (eventData) => {
@@ -117,13 +120,22 @@ export function DriverRadarDashboard({ userProfile }: { userProfile?: any }) {
           });
         }
       })
-      .subscribe();
+      .on('broadcast', { event: 'PASSENGER_ACCEPTED_BID' }, (eventData) => {
+        console.log('Passenger Accepted Driver Bid Received on Driver Radar:', eventData);
+        if (eventData?.payload) {
+          const { rideId, acceptedPrice } = eventData.payload;
+          setActiveRequests((prev) => prev.filter((r) => r.id !== rideId));
+        }
+      })
+      .subscribe((status) => {
+        console.log('Driver Radar WebSocket Status:', status);
+      });
 
     const interval = setInterval(loadRealRideRequests, 4000);
 
     return () => {
       clearInterval(interval);
-      supabase.removeChannel(liveChannel);
+      if (liveChannel) supabase.removeChannel(liveChannel);
     };
   }, []);
 
@@ -139,16 +151,17 @@ export function DriverRadarDashboard({ userProfile }: { userProfile?: any }) {
     
     // Broadcast acceptance back to passenger in real-time
     try {
-      const liveChannel = supabase.channel('owa_live_rides');
-      liveChannel.send({
-        type: 'broadcast',
-        event: 'DRIVER_ACCEPTED',
-        payload: {
-          rideId: request.id,
-          driverName: userProfile?.fullName || 'Driver',
-          agreedFare: agreedFare,
-        }
-      });
+      if (channelRef.current) {
+        channelRef.current.send({
+          type: 'broadcast',
+          event: 'DRIVER_ACCEPTED',
+          payload: {
+            rideId: request.id,
+            driverName: userProfile?.fullName || 'Verified Ówà Driver',
+            agreedFare: agreedFare,
+          }
+        });
+      }
     } catch (e) {
       console.warn('Realtime broadcast accept notice:', e);
     }
@@ -174,16 +187,17 @@ export function DriverRadarDashboard({ userProfile }: { userProfile?: any }) {
 
     // Broadcast counter offer to passenger in real-time
     try {
-      const liveChannel = supabase.channel('owa_live_rides');
-      liveChannel.send({
-        type: 'broadcast',
-        event: 'DRIVER_COUNTER_BID',
-        payload: {
-          rideId: reqId,
-          driverName: userProfile?.fullName || 'Driver',
-          counterPrice: counterAmount,
-        }
-      });
+      if (channelRef.current) {
+        channelRef.current.send({
+          type: 'broadcast',
+          event: 'DRIVER_COUNTER_BID',
+          payload: {
+            rideId: reqId,
+            driverName: userProfile?.fullName || 'Verified Ówà Driver',
+            counterPrice: counterAmount,
+          }
+        });
+      }
     } catch (e) {
       console.warn('Realtime counter offer notice:', e);
     }

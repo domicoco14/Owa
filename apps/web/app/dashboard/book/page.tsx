@@ -293,7 +293,7 @@ export default function BookRide() {
 
       // 2. Broadcast real-time ride request to all online drivers via Supabase WebSockets
       try {
-        const liveChannel = supabase.channel('owa_live_rides');
+        const liveChannel = supabase.channel('owa_live_rides_v2');
         liveChannel.subscribe((status) => {
           if (status === 'SUBSCRIBED') {
             liveChannel.send({

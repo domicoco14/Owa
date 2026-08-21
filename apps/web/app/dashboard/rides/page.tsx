@@ -95,11 +95,14 @@ export default function MyRides() {
     setLoading(false);
   };
 
+  const channelRef = React.useRef<any>(null);
+
   useEffect(() => {
     fetchRides();
 
     // Subscribe to Supabase Realtime WebSockets for Driver Counter-Bids & Acceptance
-    const liveChannel = supabase.channel('owa_live_rides');
+    const liveChannel = supabase.channel('owa_live_rides_v2');
+    channelRef.current = liveChannel;
 
     liveChannel
       .on('broadcast', { event: 'DRIVER_ACCEPTED' }, (payload) => {
@@ -134,10 +137,12 @@ export default function MyRides() {
           );
         }
       })
-      .subscribe();
+      .subscribe((status) => {
+        console.log('Passenger MyRides WebSocket Status:', status);
+      });
 
     return () => {
-      supabase.removeChannel(liveChannel);
+      if (liveChannel) supabase.removeChannel(liveChannel);
     };
   }, []);
 
@@ -145,6 +150,22 @@ export default function MyRides() {
     setActiveRides((prev) => 
       prev.map((r) => r.id === rideId ? { ...r, status: 'ACCEPTED', fareAmount: bidPrice, counterBids: [] } : r)
     );
+
+    // Broadcast passenger acceptance back to driver in real-time
+    try {
+      if (channelRef.current) {
+        channelRef.current.send({
+          type: 'broadcast',
+          event: 'PASSENGER_ACCEPTED_BID',
+          payload: {
+            rideId: rideId,
+            acceptedPrice: bidPrice,
+          }
+        });
+      }
+    } catch (e) {
+      console.warn('Passenger accept broadcast notice:', e);
+    }
 
     // Update local persistence
     if (typeof window !== 'undefined') {
