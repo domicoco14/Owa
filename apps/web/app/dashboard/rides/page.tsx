@@ -14,33 +14,37 @@ export default function MyRides() {
   const fetchRides = async () => {
     let ridesList: any[] = [];
 
+    const mapBooking = (r: any) => {
+      const isAccepted = r.status === 'ACCEPTED';
+      return {
+        id: r.id || 'ride_' + Date.now(),
+        pickupLocation: r.pickupAddress || r.pickup || 'Lagos, Nigeria',
+        dropoffLocation: r.dropoffAddress || r.dropoff || 'Lagos, Nigeria',
+        fareAmount: r.offeredFare || r.estimatedFare || 5000,
+        status: r.status || 'SEARCHING',
+        counterBids: r.counterBids || [],
+        trip: {
+          tripType: r.type === 'CARPOOL' ? 'CARPOOL' : 'INSTANT_RIDE',
+          driver: isAccepted ? {
+            fullName: r.driverName || 'Verified Ówà Driver',
+            phoneNumber: r.driverPhone || '+234 903 972 5859',
+          } : null,
+          vehicle: isAccepted ? {
+            make: r.vehicleMake || 'Toyota',
+            model: r.vehicleModel || 'Camry',
+            color: r.vehicleColor || 'Silver',
+            plateNumber: r.plateNumber || 'LSD-482AA',
+            isVerified: true,
+          } : null,
+        }
+      };
+    };
+
     // 1. Check Supabase Cloud Auth Session metadata
     try {
       const { data: { session } } = await supabase.auth.getSession();
       if (session?.user?.user_metadata?.active_ride_request) {
-        const r = session.user.user_metadata.active_ride_request;
-        ridesList.push({
-          id: r.id || 'ride_' + Date.now(),
-          pickupLocation: r.pickupAddress || r.pickup || 'Lagos, Nigeria',
-          dropoffLocation: r.dropoffAddress || r.dropoff || 'Lagos, Nigeria',
-          fareAmount: r.offeredFare || r.estimatedFare || 5000,
-          status: r.status || 'SEARCHING',
-          counterBids: r.counterBids || [],
-          trip: {
-            tripType: r.type === 'CARPOOL' ? 'CARPOOL' : 'INSTANT_RIDE',
-            driver: {
-              fullName: r.driverName || 'Verified Ówà Driver',
-              phoneNumber: '+234 903 972 5859',
-            },
-            vehicle: {
-              make: 'Toyota',
-              model: 'Corolla',
-              color: 'Silver',
-              plateNumber: 'LSD-482AA',
-              isVerified: true,
-            }
-          }
-        });
+        ridesList.push(mapBooking(session.user.user_metadata.active_ride_request));
       }
     } catch (sErr) {
       console.warn('Supabase cloud ride fetch notice:', sErr);
@@ -50,32 +54,10 @@ export default function MyRides() {
     if (typeof window !== 'undefined') {
       const stored = JSON.parse(localStorage.getItem('owa_active_ride_requests') || '[]');
       if (Array.isArray(stored) && stored.length > 0) {
-        const mapped = stored.map((r: any) => ({
-          id: r.id || 'ride_' + Date.now(),
-          pickupLocation: r.pickupAddress || r.pickup || 'Lagos, Nigeria',
-          dropoffLocation: r.dropoffAddress || r.dropoff || 'Lagos, Nigeria',
-          fareAmount: r.offeredFare || r.estimatedFare || 5000,
-          status: r.status || 'SEARCHING',
-          counterBids: r.counterBids || [],
-          trip: {
-            tripType: r.type === 'CARPOOL' ? 'CARPOOL' : 'INSTANT_RIDE',
-            driver: {
-              fullName: r.driverName || 'Verified Ówà Driver',
-              phoneNumber: '+234 903 972 5859',
-            },
-            vehicle: {
-              make: 'Toyota',
-              model: 'Corolla',
-              color: 'Silver',
-              plateNumber: 'LSD-482AA',
-              isVerified: true,
-            }
-          }
-        }));
-
-        mapped.forEach((m: any) => {
-          if (!ridesList.some((r) => r.id === m.id)) {
-            ridesList.push(m);
+        stored.forEach((r: any) => {
+          const mapped = mapBooking(r);
+          if (!ridesList.some((existing) => existing.id === mapped.id)) {
+            ridesList.push(mapped);
           }
         });
       }
@@ -84,29 +66,11 @@ export default function MyRides() {
     // 3. Check owa_last_active_booking fallback persistence
     if (typeof window !== 'undefined') {
       const last = JSON.parse(localStorage.getItem('owa_last_active_booking') || 'null');
-      if (last && !ridesList.some((r) => r.id === last.id)) {
-        ridesList.unshift({
-          id: last.id || 'ride_' + Date.now(),
-          pickupLocation: last.pickupAddress || last.pickup || 'Lagos, Nigeria',
-          dropoffLocation: last.dropoffAddress || last.dropoff || 'Lagos, Nigeria',
-          fareAmount: last.offeredFare || last.estimatedFare || 5000,
-          status: last.status || 'SEARCHING',
-          counterBids: last.counterBids || [],
-          trip: {
-            tripType: last.type === 'CARPOOL' ? 'CARPOOL' : 'INSTANT_RIDE',
-            driver: {
-              fullName: last.driverName || 'Searching for nearby drivers...',
-              phoneNumber: '+234 903 972 5859',
-            },
-            vehicle: {
-              make: 'Toyota',
-              model: 'Corolla',
-              color: 'Silver',
-              plateNumber: 'LSD-482AA',
-              isVerified: true,
-            }
-          }
-        });
+      if (last) {
+        const mapped = mapBooking(last);
+        if (!ridesList.some((existing) => existing.id === mapped.id)) {
+          ridesList.unshift(mapped);
+        }
       }
     }
 
@@ -118,29 +82,7 @@ export default function MyRides() {
         if (data.success && Array.isArray(data.allRides)) {
           data.allRides.forEach((m: any) => {
             const idx = ridesList.findIndex((r) => r.id === m.id);
-            const mappedRide = {
-              id: m.id || 'ride_' + Date.now(),
-              pickupLocation: m.pickupAddress || m.pickup || 'Lagos, Nigeria',
-              dropoffLocation: m.dropoffAddress || m.dropoff || 'Lagos, Nigeria',
-              fareAmount: m.offeredFare || m.estimatedFare || 5000,
-              status: m.status || 'SEARCHING',
-              counterBids: m.counterBids || [],
-              trip: {
-                tripType: m.type === 'CARPOOL' ? 'CARPOOL' : 'INSTANT_RIDE',
-                driver: {
-                  fullName: m.driverName || 'Searching for nearby drivers...',
-                  phoneNumber: '+234 903 972 5859',
-                },
-                vehicle: {
-                  make: 'Toyota',
-                  model: 'Corolla',
-                  color: 'Silver',
-                  plateNumber: 'LSD-482AA',
-                  isVerified: true,
-                }
-              }
-            };
-
+            const mappedRide = mapBooking(m);
             if (idx !== -1) {
               ridesList[idx] = mappedRide;
             } else {
@@ -153,7 +95,7 @@ export default function MyRides() {
       console.warn('Global API rides fetch notice:', gErr);
     }
 
-    // 6. Hard-sanitize all rides: if status is NOT ACCEPTED, FORCE driver & vehicle to NULL
+    // 5. Hard-sanitize all rides: if status is NOT ACCEPTED, FORCE driver & vehicle to NULL
     const cleansedList = ridesList.map((r: any) => {
       const isAccepted = r.status === 'ACCEPTED';
       return {
