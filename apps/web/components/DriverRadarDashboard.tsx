@@ -94,6 +94,31 @@ export function DriverRadarDashboard({ userProfile }: { userProfile?: any }) {
     };
   }, []);
 
+  const handleAccept = async (request: any, finalPrice?: number) => {
+    const agreedFare = finalPrice || request.offeredFare || 2500;
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+
+      await supabase
+        .from('ride_requests')
+        .update({
+          status: 'ACCEPTED',
+          accepted_driver_id: user?.id || null,
+          accepted_driver_name: userProfile?.fullName || user?.user_metadata?.full_name || 'Verified Driver',
+          accepted_fare: agreedFare,
+          updated_at: new Date().toISOString()
+        })
+        .eq('id', request.id);
+    } catch (err) {
+      console.warn('Accept ride DB update notice:', err);
+    }
+
+    setAcceptedRide({ ...request, agreedPrice: agreedFare, status: 'ACCEPTED' });
+    setActiveRequests((prev) => prev.filter((r) => r.id !== request.id));
+    setCompletedRidesCount((prev) => prev + 1);
+    setTotalEarnings((prev) => prev + agreedFare);
+  };
+
   const handleCounterOffer = async (reqId: string, counterAmount: number) => {
     setCounterSentId(reqId);
 

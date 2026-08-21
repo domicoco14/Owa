@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import { apiFetch } from '../../lib/api';
 import { supabase } from '../../lib/supabase';
 import { Sidebar } from '../../components/Sidebar';
@@ -8,6 +9,7 @@ import { TopHeader } from '../../components/TopHeader';
 import SecurityOnboardingModal from '../../components/SecurityOnboardingModal';
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
+  const router = useRouter();
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [activeMode, setActiveMode] = useState<'PASSENGER' | 'DRIVER'>('PASSENGER');
   
