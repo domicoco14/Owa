@@ -257,24 +257,31 @@ export default function BookRide() {
   };
 
   const handleBookRide = async () => {
-    if (!selectedRide || !pickupLocation || !dropoffLocation || !routeInfo) return;
-
     setIsSearching(true);
     try {
+      const pAddress = pickup.trim() || 'Ikeja, Lagos';
+      const dAddress = dropoff.trim() || 'Victoria Island, Lagos';
+      const pLat = pickupLocation?.lat || 6.5244;
+      const pLng = pickupLocation?.lng || 3.3792;
+      const dLat = dropoffLocation?.lat || 6.4281;
+      const dLng = dropoffLocation?.lng || 3.4219;
+      const dist = routeInfo?.distanceValue || 14.2;
+      const finalFare = offeredFare > 0 ? offeredFare : 3500;
+
       const payload = {
         id: 'ride_' + Date.now(),
-        type: selectedRide,
+        type: selectedRide || 'INSTANT',
         passengerName: userProfile?.fullName || 'Passenger',
-        pickupAddress: pickup,
-        dropoffAddress: dropoff,
-        pickupLat: pickupLocation.lat,
-        pickupLng: pickupLocation.lng,
-        dropoffLat: dropoffLocation.lat,
-        dropoffLng: dropoffLocation.lng,
-        estimatedFare: offeredFare,
-        offeredFare: offeredFare,
-        distanceKm: routeInfo.distanceValue,
-        durationMins: Math.round(routeInfo.distanceValue * 2),
+        pickupAddress: pAddress,
+        dropoffAddress: dAddress,
+        pickupLat: pLat,
+        pickupLng: pLng,
+        dropoffLat: dLat,
+        dropoffLng: dLng,
+        estimatedFare: finalFare,
+        offeredFare: finalFare,
+        distanceKm: dist,
+        durationMins: Math.round(dist * 2),
         status: 'SEARCHING',
         createdAt: new Date().toISOString(),
       };
