@@ -268,77 +268,42 @@ export default function BookRide() {
       const dist = routeInfo?.distanceValue || 14.2;
       const finalFare = offeredFare > 0 ? offeredFare : 3500;
 
+      // 1. Get current authenticated user
+      const { data: { user } } = await supabase.auth.getUser();
+
       const payload = {
-        id: 'ride_' + Date.now(),
-        type: selectedRide || 'INSTANT',
-        passengerName: userProfile?.fullName || 'Passenger',
-        pickupAddress: pAddress,
-        dropoffAddress: dAddress,
-        pickupLat: pLat,
-        pickupLng: pLng,
-        dropoffLat: dLat,
-        dropoffLng: dLng,
-        estimatedFare: finalFare,
-        offeredFare: finalFare,
-        distanceKm: dist,
-        durationMins: Math.round(dist * 2),
+        passenger_id: user?.id || null,
+        passenger_name: userProfile?.fullName || user?.user_metadata?.full_name || 'Passenger',
+        pickup_address: pAddress,
+        dropoff_address: dAddress,
+        pickup_lat: pLat,
+        pickup_lng: pLng,
+        dropoff_lat: dLat,
+        dropoff_lng: dLng,
+        offered_fare: finalFare,
         status: 'SEARCHING',
-        createdAt: new Date().toISOString(),
       };
 
-      // 1. Save IMMEDIATELY to local persistence so navigation NEVER loses active ride state
+      // 2. Insert directly into Supabase Postgres table 'ride_requests'
+      try {
+        const { data: inserted, error: dbErr } = await supabase
+          .from('ride_requests')
+          .insert([payload])
+          .select()
+          .single();
+
+        if (dbErr) {
+          console.warn('Supabase ride_requests insert notice:', dbErr.message);
+        }
+      } catch (subErr) {
+        console.warn('Supabase DB save notice:', subErr);
+      }
+
+      // 3. Local persistence fallback for offline dev
       if (typeof window !== 'undefined') {
         const existing = JSON.parse(localStorage.getItem('owa_active_ride_requests') || '[]');
-        const updated = [payload, ...existing.filter((r: any) => r.id !== payload.id)];
+        const updated = [payload, ...existing];
         localStorage.setItem('owa_active_ride_requests', JSON.stringify(updated));
-        localStorage.setItem('owa_last_active_booking', JSON.stringify(payload));
-      }
-
-      // 2. Broadcast real-time ride request to all online drivers via Supabase WebSockets
-      try {
-        const liveChannel = supabase.channel('owa_live_rides_v2');
-        liveChannel.subscribe((status) => {
-          if (status === 'SUBSCRIBED') {
-            liveChannel.send({
-              type: 'broadcast',
-              event: 'NEW_RIDE_REQUEST',
-              payload: payload,
-            });
-          }
-        });
-      } catch (wsErr) {
-        console.warn('Supabase realtime broadcast notice:', wsErr);
-      }
-
-      // 3. Save real ride request to Supabase Cloud User Metadata
-      try {
-        await supabase.auth.updateUser({
-          data: {
-            active_ride_request: payload,
-            last_ride_booking: payload,
-          }
-        });
-      } catch (subErr) {
-        console.warn('Supabase metadata save notice:', subErr);
-      }
-
-      try {
-        await fetch('/api/rides', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
-        });
-      } catch (err: any) {
-        console.warn('Global API ride request notice:', err);
-      }
-
-      try {
-        await apiFetch('/rides/request', {
-          method: 'POST',
-          body: JSON.stringify(payload),
-        });
-      } catch (err: any) {
-        console.warn('Backend ride request notice:', err);
       }
 
       setIsSearching(false);

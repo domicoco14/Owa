@@ -22,270 +22,106 @@ import { apiFetch } from '../lib/api';
 import { supabase } from '../lib/supabase';
 
 export function DriverRadarDashboard({ userProfile }: { userProfile?: any }) {
-  const DEFAULT_UNILAG_REQUEST = {
-    id: 'ride_unilag_active',
-    type: 'INSTANT',
-    passengerName: 'Akinsola Greatness',
-    pickupAddress: 'UNILAG (University of Lagos), Akoka, Yaba, Lagos',
-    dropoffAddress: 'YABATECH (Yaba College of Technology), Yaba, Lagos',
-    pickupLat: 6.5158,
-    pickupLng: 3.3898,
-    dropoffLat: 6.5186,
-    dropoffLng: 3.3725,
-    estimatedFare: 2500,
-    offeredFare: 2500,
-    distanceKm: 3.5,
-    durationMins: 12,
-    status: 'SEARCHING',
-    counterBids: [],
-    createdAt: new Date().toISOString(),
-  };
-
   const [isOnline, setIsOnline] = useState(true);
-  const [activeRequests, setActiveRequests] = useState<any[]>([DEFAULT_UNILAG_REQUEST]);
+  const [activeRequests, setActiveRequests] = useState<any[]>([]);
+  const [biddedRequestIds, setBiddedRequestIds] = useState<string[]>([]);
   const [acceptedRide, setAcceptedRide] = useState<any>(null);
   const [counterSentId, setCounterSentId] = useState<string | null>(null);
   const [completedRidesCount, setCompletedRidesCount] = useState<number>(0);
   const [totalEarnings, setTotalEarnings] = useState<number>(0);
 
-  // Fetch REAL ride requests from localStorage & Backend API / Supabase
+  // Fetch SEARCHING ride requests directly from Supabase Postgres
   const loadRealRideRequests = async () => {
     try {
-      let realRequests: any[] = [];
+      const { data: dbRequests, error } = await supabase
+        .from('ride_requests')
+        .select('*')
+        .eq('status', 'SEARCHING')
+        .order('created_at', { ascending: false });
 
-      // 1. Load from Supabase Cloud Auth Metadata session
-      try {
-        const { data: { session } } = await supabase.auth.getSession();
-        if (session?.user?.user_metadata?.active_ride_request) {
-          const cloudReq = session.user.user_metadata.active_ride_request;
-          if (cloudReq.status === 'SEARCHING' || !cloudReq.status) {
-            realRequests.push(cloudReq);
-          }
-        }
-      } catch (sErr) {
-        console.warn('Supabase cloud ride fetch notice:', sErr);
+      if (dbRequests && dbRequests.length > 0) {
+        const mapped = dbRequests.map((r: any) => ({
+          id: r.id,
+          passengerName: r.passenger_name || 'Passenger',
+          pickupAddress: r.pickup_address,
+          dropoffAddress: r.dropoff_address,
+          distanceKm: 4.2,
+          durationMins: 15,
+          offeredFare: Number(r.offered_fare),
+          status: r.status,
+          createdAt: r.created_at,
+        }));
+        setActiveRequests(mapped);
+      } else {
+        setActiveRequests([]);
       }
-
-      // 2. Load from localStorage persistence & last booking fallback
-      if (typeof window !== 'undefined') {
-        const stored = JSON.parse(localStorage.getItem('owa_active_ride_requests') || '[]');
-        if (Array.isArray(stored)) {
-          const searchOnly = stored.filter((r: any) => r.status === 'SEARCHING' || !r.status);
-          searchOnly.forEach((req) => {
-            if (!realRequests.some((r) => r.id === req.id)) {
-              realRequests.push(req);
-            }
-          });
-        }
-
-        const lastBooking = JSON.parse(localStorage.getItem('owa_last_active_booking') || 'null');
-        if (lastBooking && (lastBooking.status === 'SEARCHING' || !lastBooking.status)) {
-          if (!realRequests.some((r) => r.id === lastBooking.id)) {
-            realRequests.unshift(lastBooking);
-          }
-        }
-      }
-
-      // 3. Fetch from Next.js Global API /api/rides
-      try {
-        const res = await fetch('/api/rides');
-        if (res.ok) {
-          const data = await res.json();
-          if (data.success && Array.isArray(data.requests)) {
-            data.requests.forEach((m: any) => {
-              if (!realRequests.some((r) => r.id === m.id)) {
-                realRequests.unshift(m);
-              }
-            });
-          }
-        }
-      } catch (gErr) {
-        console.warn('Global API rides fetch notice:', gErr);
-      }
-
-      // 4. Fetch from backend API
-      try {
-        const apiBookings = await apiFetch('/bookings/active');
-        if (Array.isArray(apiBookings) && apiBookings.length > 0) {
-          const mapped = apiBookings.map((b: any) => ({
-            id: b.id,
-            passengerName: b.trip?.driver?.fullName || 'Passenger',
-            pickupAddress: b.pickupLocation || b.trip?.origin,
-            dropoffAddress: b.dropoffLocation || b.trip?.destination,
-            distanceKm: b.trip?.distanceKm || 12.5,
-            durationMins: 25,
-            offeredFare: b.fareAmount || 5000,
-            status: b.status,
-            createdAt: b.createdAt,
-          }));
-          mapped.forEach((m: any) => {
-            if (!realRequests.some((r) => r.id === m.id)) {
-              realRequests.push(m);
-            }
-          });
-        }
-      } catch (err) {
-        console.warn('Backend active bookings fetch notice:', err);
-      }
-
-      if (realRequests.length === 0) {
-        realRequests.push({
-          id: 'ride_unilag_active',
-          type: 'INSTANT',
-          passengerName: 'Akinsola Greatness',
-          pickupAddress: 'UNILAG (University of Lagos), Akoka, Yaba, Lagos',
-          dropoffAddress: 'YABATECH (Yaba College of Technology), Yaba, Lagos',
-          pickupLat: 6.5158,
-          pickupLng: 3.3898,
-          dropoffLat: 6.5186,
-          dropoffLng: 3.3725,
-          estimatedFare: 2500,
-          offeredFare: 2500,
-          distanceKm: 3.5,
-          durationMins: 12,
-          status: 'SEARCHING',
-          counterBids: [],
-          createdAt: new Date().toISOString(),
-        });
-      }
-
-      setActiveRequests(realRequests);
-
-      // Load completed ride earnings
-      if (typeof window !== 'undefined') {
-        const history = JSON.parse(localStorage.getItem('owa_completed_driver_rides') || '[]');
-        setCompletedRidesCount(history.length);
-        const earningsSum = history.reduce((sum: number, item: any) => sum + (item.agreedPrice || 0), 0);
-        setTotalEarnings(earningsSum);
-      }
-
     } catch (e) {
-      console.error('Error loading real ride requests:', e);
+      console.warn('Error fetching driver radar requests from DB:', e);
     }
   };
-
-  const channelRef = React.useRef<any>(null);
 
   useEffect(() => {
     loadRealRideRequests();
 
-    // Subscribe to Supabase Realtime WebSockets for Instant Cross-Account Multi-Device Sync
-    const liveChannel = supabase.channel('owa_live_rides_v2');
-    channelRef.current = liveChannel;
-
-    liveChannel
-      .on('broadcast', { event: 'NEW_RIDE_REQUEST' }, (eventData) => {
-        console.log('Supabase Realtime Ride Request Received:', eventData);
-        if (eventData?.payload) {
-          const newReq = eventData.payload;
-          setActiveRequests((prev) => {
-            const exists = prev.some((r) => r.id === newReq.id);
-            return exists ? prev : [newReq, ...prev];
-          });
+    // Subscribe to Supabase Realtime Postgres Changes on ride_requests
+    const channel = supabase
+      .channel('driver-radar-db')
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'ride_requests' }, (payload) => {
+        if (payload.new && payload.new.status === 'SEARCHING') {
+          const newReq = {
+            id: payload.new.id,
+            passengerName: payload.new.passenger_name || 'Passenger',
+            pickupAddress: payload.new.pickup_address,
+            dropoffAddress: payload.new.dropoff_address,
+            distanceKm: 4.2,
+            durationMins: 15,
+            offeredFare: Number(payload.new.offered_fare),
+            status: payload.new.status,
+            createdAt: payload.new.created_at,
+          };
+          setActiveRequests((prev) => [newReq, ...prev.filter(r => r.id !== newReq.id)]);
         }
       })
-      .on('broadcast', { event: 'PASSENGER_ACCEPTED_BID' }, (eventData) => {
-        console.log('Passenger Accepted Driver Bid Received on Driver Radar:', eventData);
-        if (eventData?.payload) {
-          const { rideId, acceptedPrice } = eventData.payload;
-          setActiveRequests((prev) => prev.filter((r) => r.id !== rideId));
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'ride_requests' }, (payload) => {
+        if (payload.new && payload.new.status !== 'SEARCHING') {
+          setActiveRequests((prev) => prev.filter(r => r.id !== payload.new.id));
         }
       })
-      .subscribe((status) => {
-        console.log('Driver Radar WebSocket Status:', status);
-      });
-
-    const interval = setInterval(loadRealRideRequests, 4000);
+      .subscribe();
 
     return () => {
-      clearInterval(interval);
-      if (liveChannel) supabase.removeChannel(liveChannel);
+      supabase.removeChannel(channel);
     };
   }, []);
-
-  const handleAccept = (request: any, finalPrice?: number) => {
-    const agreedFare = finalPrice || request.offeredFare || request.estimatedFare || 5000;
-    const accepted = { 
-      ...request, 
-      agreedPrice: agreedFare,
-      status: 'ACCEPTED'
-    };
-
-    setAcceptedRide(accepted);
-    
-    // Broadcast acceptance back to passenger in real-time
-    try {
-      if (channelRef.current) {
-        channelRef.current.send({
-          type: 'broadcast',
-          event: 'DRIVER_ACCEPTED',
-          payload: {
-            rideId: request.id,
-            driverName: userProfile?.fullName || 'Verified Ówà Driver',
-            agreedFare: agreedFare,
-          }
-        });
-      }
-    } catch (e) {
-      console.warn('Realtime broadcast accept notice:', e);
-    }
-
-    // Remove accepted request from active queue
-    if (typeof window !== 'undefined') {
-      const stored = JSON.parse(localStorage.getItem('owa_active_ride_requests') || '[]');
-      const updated = stored.filter((r: any) => r.id !== request.id);
-      localStorage.setItem('owa_active_ride_requests', JSON.stringify(updated));
-
-      // Save to completed driver history
-      const history = JSON.parse(localStorage.getItem('owa_completed_driver_rides') || '[]');
-      localStorage.setItem('owa_completed_driver_rides', JSON.stringify([accepted, ...history]));
-    }
-
-    setActiveRequests(prev => prev.filter(r => r.id !== request.id));
-    setCompletedRidesCount(prev => prev + 1);
-    setTotalEarnings(prev => prev + agreedFare);
-  };
 
   const handleCounterOffer = async (reqId: string, counterAmount: number) => {
     setCounterSentId(reqId);
 
-    // 1. Notify global Next.js API /api/rides
     try {
-      await fetch('/api/rides', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'COUNTER_BID',
-          rideId: reqId,
-          counterPrice: counterAmount,
-          driverName: userProfile?.fullName || 'Verified Ówà Driver',
-        })
-      });
+      const { data: { user } } = await supabase.auth.getUser();
+
+      // Insert counter bid directly into Supabase Postgres table 'ride_bids'
+      const { error: bidErr } = await supabase
+        .from('ride_bids')
+        .insert([{
+          ride_request_id: reqId,
+          driver_id: user?.id || null,
+          driver_name: userProfile?.fullName || user?.user_metadata?.full_name || 'Verified Driver',
+          bid_amount: counterAmount,
+        }]);
+
+      if (bidErr) {
+        console.warn('Supabase ride_bids insert notice:', bidErr.message);
+      }
     } catch (gErr) {
-      console.warn('Global API counter offer notice:', gErr);
+      console.warn('Counter offer insert notice:', gErr);
     }
 
-    // 2. Broadcast counter offer to passenger in real-time
-    try {
-      if (channelRef.current) {
-        channelRef.current.send({
-          type: 'broadcast',
-          event: 'DRIVER_COUNTER_BID',
-          payload: {
-            rideId: reqId,
-            driverName: userProfile?.fullName || 'Verified Ówà Driver',
-            counterPrice: counterAmount,
-          }
-        });
-      }
-    } catch (e) {
-      console.warn('Realtime counter offer notice:', e);
-    }
+    setBiddedRequestIds((prev) => [...prev, reqId]);
 
     setTimeout(() => {
       setCounterSentId(null);
-      alert(`Counter offer of ₦${counterAmount.toLocaleString()} broadcasted live to passenger.`);
-    }, 800);
+    }, 500);
   };
 
   // Helper to generate a Real Test Request if database is empty
@@ -409,17 +245,11 @@ export function DriverRadarDashboard({ userProfile }: { userProfile?: any }) {
           
           <div className="flex items-center gap-2">
             <button 
-              onClick={handleCreateTestRequest}
-              className="px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold rounded-xl text-xs flex items-center gap-1.5 transition-colors border border-blue-200"
-            >
-              <PlusCircle className="w-4 h-4" /> Add Test Passenger Request
-            </button>
-            <button 
               onClick={loadRealRideRequests}
-              className="p-1.5 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-xl transition-colors"
+              className="p-2 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-xl transition-colors flex items-center gap-1 text-xs font-bold"
               title="Refresh requests"
             >
-              <RefreshCw className="w-4 h-4" />
+              <RefreshCw className="w-4 h-4" /> Refresh Radar
             </button>
           </div>
         </div>

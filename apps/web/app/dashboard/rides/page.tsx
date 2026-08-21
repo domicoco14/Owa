@@ -14,180 +14,130 @@ export default function MyRides() {
   const fetchRides = async () => {
     let ridesList: any[] = [];
 
-    const mapBooking = (r: any) => {
-      const isAccepted = r.status === 'ACCEPTED';
-      return {
-        id: r.id || 'ride_' + Date.now(),
-        pickupLocation: r.pickupAddress || r.pickup || 'Lagos, Nigeria',
-        dropoffLocation: r.dropoffAddress || r.dropoff || 'Lagos, Nigeria',
-        fareAmount: r.offeredFare || r.estimatedFare || 5000,
-        status: r.status || 'SEARCHING',
-        counterBids: r.counterBids || [],
-        trip: {
-          tripType: r.type === 'CARPOOL' ? 'CARPOOL' : 'INSTANT_RIDE',
-          driver: isAccepted ? {
-            fullName: r.driverName || 'Verified Ówà Driver',
-            phoneNumber: r.driverPhone || '+234 903 972 5859',
-          } : null,
-          vehicle: isAccepted ? {
-            make: r.vehicleMake || 'Toyota',
-            model: r.vehicleModel || 'Camry',
-            color: r.vehicleColor || 'Silver',
-            plateNumber: r.plateNumber || 'LSD-482AA',
-            isVerified: true,
-          } : null,
-        }
-      };
-    };
-
-    // 1. Check Supabase Cloud Auth Session metadata
     try {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (session?.user?.user_metadata?.active_ride_request) {
-        ridesList.push(mapBooking(session.user.user_metadata.active_ride_request));
+      const { data: { user } } = await supabase.auth.getUser();
+
+      // 1. Fetch directly from Supabase Postgres table 'ride_requests'
+      const { data: dbRequests, error } = await supabase
+        .from('ride_requests')
+        .select('*')
+        .order('created_at', { ascending: false });
+
+      if (dbRequests && dbRequests.length > 0) {
+        // Fetch all bids for these requests
+        const requestIds = dbRequests.map(r => r.id);
+        const { data: dbBids } = await supabase
+          .from('ride_bids')
+          .select('*')
+          .in('ride_request_id', requestIds);
+
+        dbRequests.forEach((r: any) => {
+          const isAccepted = r.status === 'ACCEPTED';
+          const bidsForRide = (dbBids || []).filter(b => b.ride_request_id === r.id);
+
+          ridesList.push({
+            id: r.id,
+            pickupLocation: r.pickup_address,
+            dropoffLocation: r.dropoff_address,
+            fareAmount: r.accepted_fare || r.offered_fare,
+            status: r.status || 'SEARCHING',
+            counterBids: bidsForRide.map(b => ({
+              id: b.id,
+              driverName: b.driver_name,
+              counterPrice: Number(b.bid_amount),
+              driverId: b.driver_id,
+            })),
+            driverName: r.accepted_driver_name,
+            driverPhone: r.accepted_driver_phone,
+            vehicle: isAccepted ? {
+              make: r.accepted_driver_vehicle || 'Verified Vehicle',
+              plateNumber: r.accepted_driver_plate || 'Ówà Verified',
+            } : null,
+            trip: isAccepted ? {
+              driver: {
+                fullName: r.accepted_driver_name || 'Driver',
+                phoneNumber: r.accepted_driver_phone || '',
+              },
+              vehicle: {
+                make: r.accepted_driver_vehicle || 'Verified Vehicle',
+                plateNumber: r.accepted_driver_plate || '',
+              }
+            } : null
+          });
+        });
       }
-    } catch (sErr) {
-      console.warn('Supabase cloud ride fetch notice:', sErr);
+    } catch (dbErr) {
+      console.warn('Supabase DB fetch notice:', dbErr);
     }
 
-    // 2. Check Local Persistence
-    if (typeof window !== 'undefined') {
+    // Fallback: Check Local Persistence if DB is empty
+    if (ridesList.length === 0 && typeof window !== 'undefined') {
       const stored = JSON.parse(localStorage.getItem('owa_active_ride_requests') || '[]');
       if (Array.isArray(stored) && stored.length > 0) {
         stored.forEach((r: any) => {
-          const mapped = mapBooking(r);
-          if (!ridesList.some((existing) => existing.id === mapped.id)) {
-            ridesList.push(mapped);
-          }
+          ridesList.push({
+            id: r.id || 'ride_' + Date.now(),
+            pickupLocation: r.pickup_address || r.pickupAddress || 'Lagos, Nigeria',
+            dropoffLocation: r.dropoff_address || r.dropoffAddress || 'Lagos, Nigeria',
+            fareAmount: r.offered_fare || r.offeredFare || 2500,
+            status: r.status || 'SEARCHING',
+            counterBids: [],
+            trip: null,
+          });
         });
       }
     }
 
-    // 3. Check owa_last_active_booking fallback persistence
-    if (typeof window !== 'undefined') {
-      const last = JSON.parse(localStorage.getItem('owa_last_active_booking') || 'null');
-      if (last) {
-        const mapped = mapBooking(last);
-        if (!ridesList.some((existing) => existing.id === mapped.id)) {
-          ridesList.unshift(mapped);
-        }
-      }
-    }
-
-    // 4. Fetch from Next.js Global API /api/rides
-    try {
-      const res = await fetch('/api/rides');
-      if (res.ok) {
-        const data = await res.json();
-        if (data.success && Array.isArray(data.allRides)) {
-          data.allRides.forEach((m: any) => {
-            const idx = ridesList.findIndex((r) => r.id === m.id);
-            const mappedRide = mapBooking(m);
-            if (idx !== -1) {
-              ridesList[idx] = mappedRide;
-            } else {
-              ridesList.unshift(mappedRide);
-            }
-          });
-        }
-      }
-    } catch (gErr) {
-      console.warn('Global API rides fetch notice:', gErr);
-    }
-
-    // 5. Hard-sanitize all rides: if status is NOT ACCEPTED, FORCE driver & vehicle to NULL
-    const cleansedList = ridesList.map((r: any) => {
-      const isAccepted = r.status === 'ACCEPTED';
-      return {
-        ...r,
-        trip: isAccepted ? r.trip : null,
-        driver: isAccepted ? (r.driver || r.trip?.driver) : null,
-        vehicle: isAccepted ? (r.vehicle || r.trip?.vehicle) : null,
-      };
-    });
-
-    setActiveRides(cleansedList);
+    setActiveRides(ridesList);
     setLoading(false);
   };
-
-  const channelRef = React.useRef<any>(null);
 
   useEffect(() => {
     fetchRides();
 
-    // Subscribe to Supabase Realtime WebSockets for Driver Counter-Bids & Acceptance
-    const liveChannel = supabase.channel('owa_live_rides_v2');
-    channelRef.current = liveChannel;
-
-    liveChannel
-      .on('broadcast', { event: 'DRIVER_ACCEPTED' }, (payload) => {
-        console.log('Driver Accepted Event received on Passenger MyRides:', payload);
-        if (payload?.payload) {
-          const { rideId, driverName, agreedFare } = payload.payload;
-          setActiveRides((prev) => 
-            prev.map((r) => r.id === rideId ? { 
-              ...r, 
-              status: 'ACCEPTED', 
-              fareAmount: agreedFare,
-              trip: {
-                ...r.trip,
-                driver: { ...r.trip.driver, fullName: driverName }
-              }
-            } : r)
-          );
-        }
+    // Subscribe to Supabase Postgres Realtime changes on ride_requests and ride_bids
+    const channel = supabase
+      .channel('passenger-realtime')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'ride_requests' }, () => {
+        fetchRides();
       })
-      .on('broadcast', { event: 'DRIVER_COUNTER_BID' }, (payload) => {
-        console.log('Driver Counter Bid received on Passenger MyRides:', payload);
-        if (payload?.payload) {
-          const { rideId, driverName, counterPrice } = payload.payload;
-          setActiveRides((prev) => 
-            prev.map((r) => r.id === rideId ? { 
-              ...r, 
-              counterBids: [
-                ...(r.counterBids || []),
-                { driverName, counterPrice, id: 'bid_' + Date.now() }
-              ]
-            } : r)
-          );
-        }
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'ride_bids' }, () => {
+        fetchRides();
       })
-      .subscribe((status) => {
-        console.log('Passenger MyRides WebSocket Status:', status);
-      });
+      .subscribe();
 
     return () => {
-      if (liveChannel) supabase.removeChannel(liveChannel);
+      supabase.removeChannel(channel);
     };
   }, []);
 
-  const handleAcceptDriverBid = (rideId: string, bidPrice: number) => {
-    setActiveRides((prev) => 
-      prev.map((r) => r.id === rideId ? { ...r, status: 'ACCEPTED', fareAmount: bidPrice, counterBids: [] } : r)
-    );
-
-    // Broadcast passenger acceptance back to driver in real-time
+  const handleAcceptDriverBid = async (rideId: string, bid: any) => {
     try {
-      if (channelRef.current) {
-        channelRef.current.send({
-          type: 'broadcast',
-          event: 'PASSENGER_ACCEPTED_BID',
-          payload: {
-            rideId: rideId,
-            acceptedPrice: bidPrice,
-          }
-        });
-      }
-    } catch (e) {
-      console.warn('Passenger accept broadcast notice:', e);
+      const { data: { user } } = await supabase.auth.getUser();
+
+      await supabase
+        .from('ride_requests')
+        .update({
+          status: 'ACCEPTED',
+          accepted_driver_id: bid.driverId,
+          accepted_driver_name: bid.driverName,
+          accepted_fare: bid.counterPrice,
+          updated_at: new Date().toISOString()
+        })
+        .eq('id', rideId);
+    } catch (err) {
+      console.warn('Accept bid DB update notice:', err);
     }
 
-    // Update local persistence
-    if (typeof window !== 'undefined') {
-      const stored = JSON.parse(localStorage.getItem('owa_active_ride_requests') || '[]');
-      const updated = stored.map((r: any) => r.id === rideId ? { ...r, status: 'ACCEPTED', offeredFare: bidPrice } : r);
-      localStorage.setItem('owa_active_ride_requests', JSON.stringify(updated));
-    }
+    setActiveRides((prev) => 
+      prev.map((r) => r.id === rideId ? { 
+        ...r, 
+        status: 'ACCEPTED', 
+        fareAmount: bid.counterPrice, 
+        driverName: bid.driverName,
+        counterBids: [] 
+      } : r)
+    );
   };
 
   if (loading) {
