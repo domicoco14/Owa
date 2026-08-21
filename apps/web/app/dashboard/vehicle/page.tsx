@@ -281,7 +281,7 @@ export default function VehicleDetailsPage() {
                     name="bankName"
                     value={vehicleData.bankName}
                     onChange={handleChange}
-                    className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-xs font-semibold"
+                    className="w-full px-3 py-2 bg-white border border-slate-200 rounded-lg text-xs font-bold text-slate-900"
                   />
                 </div>
                 <div>

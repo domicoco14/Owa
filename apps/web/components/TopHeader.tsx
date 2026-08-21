@@ -47,7 +47,7 @@ export function TopHeader({ onOpenSidebar, activeMode, onToggleMode, userProfile
 
         <div className="flex items-center gap-4 md:gap-8">
           {/* Active Mode Toggle */}
-          <div className="hidden sm:flex items-center bg-white/60 border border-white/80 p-1.5 rounded-full shadow-sm backdrop-blur-md">
+          <div className="flex items-center bg-white/60 border border-white/80 p-1 rounded-full shadow-sm backdrop-blur-md">
             <button 
               onClick={() => onToggleMode('PASSENGER')}
               className={`relative px-5 py-2 text-sm font-bold rounded-full transition-colors z-10 ${activeMode === 'PASSENGER' ? 'text-white' : 'text-slate-500 hover:text-slate-700'}`}
