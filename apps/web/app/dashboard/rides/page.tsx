@@ -110,7 +110,50 @@ export default function MyRides() {
       }
     }
 
-    // 4. Fetch Backend API
+    // 4. Fetch from Next.js Global API /api/rides
+    try {
+      const res = await fetch('/api/rides');
+      if (res.ok) {
+        const data = await res.json();
+        if (data.success && Array.isArray(data.allRides)) {
+          data.allRides.forEach((m: any) => {
+            const idx = ridesList.findIndex((r) => r.id === m.id);
+            const mappedRide = {
+              id: m.id || 'ride_' + Date.now(),
+              pickupLocation: m.pickupAddress || m.pickup || 'Lagos, Nigeria',
+              dropoffLocation: m.dropoffAddress || m.dropoff || 'Lagos, Nigeria',
+              fareAmount: m.offeredFare || m.estimatedFare || 5000,
+              status: m.status || 'SEARCHING',
+              counterBids: m.counterBids || [],
+              trip: {
+                tripType: m.type === 'CARPOOL' ? 'CARPOOL' : 'INSTANT_RIDE',
+                driver: {
+                  fullName: m.driverName || 'Searching for nearby drivers...',
+                  phoneNumber: '+234 903 972 5859',
+                },
+                vehicle: {
+                  make: 'Toyota',
+                  model: 'Corolla',
+                  color: 'Silver',
+                  plateNumber: 'LSD-482AA',
+                  isVerified: true,
+                }
+              }
+            };
+
+            if (idx !== -1) {
+              ridesList[idx] = mappedRide;
+            } else {
+              ridesList.unshift(mappedRide);
+            }
+          });
+        }
+      }
+    } catch (gErr) {
+      console.warn('Global API rides fetch notice:', gErr);
+    }
+
+    // 5. Fetch Backend API
     try {
       const apiBookings = await apiFetch('/bookings/active');
       if (Array.isArray(apiBookings) && apiBookings.length > 0) {

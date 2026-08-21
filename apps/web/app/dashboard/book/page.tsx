@@ -323,6 +323,16 @@ export default function BookRide() {
       }
 
       try {
+        await fetch('/api/rides', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+      } catch (err: any) {
+        console.warn('Global API ride request notice:', err);
+      }
+
+      try {
         await apiFetch('/rides/request', {
           method: 'POST',
           body: JSON.stringify(payload),

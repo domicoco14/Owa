@@ -67,7 +67,24 @@ export function DriverRadarDashboard({ userProfile }: { userProfile?: any }) {
         }
       }
 
-      // 3. Fetch from backend API
+      // 3. Fetch from Next.js Global API /api/rides
+      try {
+        const res = await fetch('/api/rides');
+        if (res.ok) {
+          const data = await res.json();
+          if (data.success && Array.isArray(data.requests)) {
+            data.requests.forEach((m: any) => {
+              if (!realRequests.some((r) => r.id === m.id)) {
+                realRequests.unshift(m);
+              }
+            });
+          }
+        }
+      } catch (gErr) {
+        console.warn('Global API rides fetch notice:', gErr);
+      }
+
+      // 4. Fetch from backend API
       try {
         const apiBookings = await apiFetch('/bookings/active');
         if (Array.isArray(apiBookings) && apiBookings.length > 0) {
@@ -189,10 +206,26 @@ export function DriverRadarDashboard({ userProfile }: { userProfile?: any }) {
     setTotalEarnings(prev => prev + agreedFare);
   };
 
-  const handleCounterOffer = (reqId: string, counterAmount: number) => {
+  const handleCounterOffer = async (reqId: string, counterAmount: number) => {
     setCounterSentId(reqId);
 
-    // Broadcast counter offer to passenger in real-time
+    // 1. Notify global Next.js API /api/rides
+    try {
+      await fetch('/api/rides', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'COUNTER_BID',
+          rideId: reqId,
+          counterPrice: counterAmount,
+          driverName: userProfile?.fullName || 'Verified Ówà Driver',
+        })
+      });
+    } catch (gErr) {
+      console.warn('Global API counter offer notice:', gErr);
+    }
+
+    // 2. Broadcast counter offer to passenger in real-time
     try {
       if (channelRef.current) {
         channelRef.current.send({
