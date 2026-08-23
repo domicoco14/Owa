@@ -16,12 +16,21 @@ export default function MyRides() {
 
     try {
       const { data: { user } } = await supabase.auth.getUser();
+      const { data: { session } } = await supabase.auth.getSession();
+      const realUserId = user?.id || session?.user?.id || null;
 
       // 1. Fetch directly from Supabase Postgres table 'ride_requests'
-      const { data: dbRequests, error } = await supabase
+      let query = supabase
         .from('ride_requests')
         .select('*')
+        .in('status', ['SEARCHING', 'ACCEPTED'])
         .order('created_at', { ascending: false });
+
+      if (realUserId) {
+        query = query.or(`passenger_id.eq.${realUserId},passenger_id.is.null`);
+      }
+
+      const { data: dbRequests, error } = await query;
 
       if (dbRequests && dbRequests.length > 0) {
         // Fetch all bids for these requests

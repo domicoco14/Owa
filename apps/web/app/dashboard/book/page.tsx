@@ -268,12 +268,15 @@ export default function BookRide() {
       const dist = routeInfo?.distanceValue || 14.2;
       const finalFare = offeredFare > 0 ? offeredFare : 3500;
 
-      // 1. Get current authenticated user
+      // 1. Get current authenticated user (with session fallback)
       const { data: { user } } = await supabase.auth.getUser();
+      const { data: { session } } = await supabase.auth.getSession();
+      const realUserId = user?.id || session?.user?.id || null;
+      const passengerName = userProfile?.fullName || user?.user_metadata?.full_name || session?.user?.user_metadata?.full_name || 'Passenger';
 
       const payload = {
-        passenger_id: user?.id || null,
-        passenger_name: userProfile?.fullName || user?.user_metadata?.full_name || 'Passenger',
+        passenger_id: realUserId,
+        passenger_name: passengerName,
         pickup_address: pAddress,
         dropoff_address: dAddress,
         pickup_lat: pLat,
@@ -284,32 +287,30 @@ export default function BookRide() {
         status: 'SEARCHING',
       };
 
-      // 2. Insert directly into Supabase Postgres table 'ride_requests'
-      try {
-        const { data: inserted, error: dbErr } = await supabase
-          .from('ride_requests')
-          .insert([payload])
-          .select()
-          .single();
+      // 2. AWAIT insert directly into Supabase Postgres table 'ride_requests'
+      const { data: inserted, error: dbErr } = await supabase
+        .from('ride_requests')
+        .insert([payload])
+        .select()
+        .single();
 
-        if (dbErr) {
-          console.warn('Supabase ride_requests insert notice:', dbErr.message);
-        }
-      } catch (subErr) {
-        console.warn('Supabase DB save notice:', subErr);
+      if (dbErr) {
+        console.error('Supabase ride_requests insert error:', dbErr.message);
+      } else if (inserted) {
+        console.log('✅ Ride request inserted successfully! Row ID:', inserted.id);
       }
 
       // 3. Local persistence fallback for offline dev
       if (typeof window !== 'undefined') {
         const existing = JSON.parse(localStorage.getItem('owa_active_ride_requests') || '[]');
-        const updated = [payload, ...existing];
+        const updated = [inserted || payload, ...existing];
         localStorage.setItem('owa_active_ride_requests', JSON.stringify(updated));
       }
 
       setIsSearching(false);
       router.push('/dashboard/rides');
     } catch (outerErr: any) {
-      console.warn('Booking handle notice:', outerErr);
+      console.error('Booking handle error:', outerErr);
       setIsSearching(false);
       router.push('/dashboard/rides');
     }
