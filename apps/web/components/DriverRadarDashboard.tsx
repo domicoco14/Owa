@@ -96,6 +96,11 @@ export function DriverRadarDashboard({ userProfile }: { userProfile?: any }) {
 
   const handleAccept = async (request: any, finalPrice?: number) => {
     const agreedFare = finalPrice || request.offeredFare || 2500;
+    const driverName = userProfile?.fullName || userProfile?.name || 'Verified Driver';
+    const driverPhone = userProfile?.phoneNumber || userProfile?.phone || '+234 903 972 5859';
+    const driverVehicle = userProfile?.driverDetails?.vehicleMakeModel || userProfile?.vehicleMakeModel || userProfile?.vehicle || null;
+    const driverPlate = userProfile?.driverDetails?.plateNumber || userProfile?.plateNumber || null;
+
     try {
       const { data: { user } } = await supabase.auth.getUser();
 
@@ -104,7 +109,10 @@ export function DriverRadarDashboard({ userProfile }: { userProfile?: any }) {
         .update({
           status: 'ACCEPTED',
           accepted_driver_id: user?.id || null,
-          accepted_driver_name: userProfile?.fullName || user?.user_metadata?.full_name || 'Verified Driver',
+          accepted_driver_name: driverName,
+          accepted_driver_phone: driverPhone,
+          accepted_driver_vehicle: driverVehicle,
+          accepted_driver_plate: driverPlate,
           accepted_fare: agreedFare,
           updated_at: new Date().toISOString()
         })
@@ -124,6 +132,11 @@ export function DriverRadarDashboard({ userProfile }: { userProfile?: any }) {
 
     try {
       const { data: { user } } = await supabase.auth.getUser();
+      const driverName = userProfile?.fullName || userProfile?.name || user?.user_metadata?.full_name || 'Verified Driver';
+      const driverPhone = userProfile?.phoneNumber || userProfile?.phone || '+234 903 972 5859';
+      const driverVehicle = userProfile?.driverDetails?.vehicleMakeModel || userProfile?.vehicleMakeModel || userProfile?.vehicle || null;
+      const driverPlate = userProfile?.driverDetails?.plateNumber || userProfile?.plateNumber || null;
+      const driverAvatar = userProfile?.avatarUrl || userProfile?.photo || null;
 
       // Insert counter bid directly into Supabase Postgres table 'ride_bids'
       const { error: bidErr } = await supabase
@@ -131,7 +144,7 @@ export function DriverRadarDashboard({ userProfile }: { userProfile?: any }) {
         .insert([{
           ride_request_id: reqId,
           driver_id: user?.id || null,
-          driver_name: userProfile?.fullName || user?.user_metadata?.full_name || 'Verified Driver',
+          driver_name: driverName,
           bid_amount: counterAmount,
         }]);
 

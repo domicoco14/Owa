@@ -58,9 +58,11 @@ export default function MyRides() {
             })),
             driverName: r.accepted_driver_name,
             driverPhone: r.accepted_driver_phone,
+            driverVehicle: r.accepted_driver_vehicle,
+            driverPlate: r.accepted_driver_plate,
             vehicle: isAccepted ? {
-              make: r.accepted_driver_vehicle || 'Verified Vehicle',
-              plateNumber: r.accepted_driver_plate || 'Ówà Verified',
+              make: r.accepted_driver_vehicle || null,
+              plateNumber: r.accepted_driver_plate || null,
             } : null,
             trip: isAccepted ? {
               driver: {
@@ -68,7 +70,7 @@ export default function MyRides() {
                 phoneNumber: r.accepted_driver_phone || '',
               },
               vehicle: {
-                make: r.accepted_driver_vehicle || 'Verified Vehicle',
+                make: r.accepted_driver_vehicle || '',
                 plateNumber: r.accepted_driver_plate || '',
               }
             } : null
@@ -122,14 +124,15 @@ export default function MyRides() {
 
   const handleAcceptDriverBid = async (rideId: string, bid: any) => {
     try {
-      const { data: { user } } = await supabase.auth.getUser();
-
       await supabase
         .from('ride_requests')
         .update({
           status: 'ACCEPTED',
           accepted_driver_id: bid.driverId,
           accepted_driver_name: bid.driverName,
+          accepted_driver_phone: bid.driverPhone || '+234 903 972 5859',
+          accepted_driver_vehicle: bid.driverVehicle || null,
+          accepted_driver_plate: bid.driverPlate || null,
           accepted_fare: bid.counterPrice,
           updated_at: new Date().toISOString()
         })
@@ -144,6 +147,9 @@ export default function MyRides() {
         status: 'ACCEPTED', 
         fareAmount: bid.counterPrice, 
         driverName: bid.driverName,
+        driverPhone: bid.driverPhone,
+        driverVehicle: bid.driverVehicle,
+        driverPlate: bid.driverPlate,
         counterBids: [] 
       } : r)
     );
@@ -158,13 +164,18 @@ export default function MyRides() {
   }
 
   return (
-    <div className="space-y-6 font-sans max-w-5xl mx-auto pb-16">
-      <h1 className="text-3xl font-black text-slate-900 tracking-tight mb-6">My Active Rides</h1>
+    <div className="p-6 md:p-10 max-w-7xl mx-auto space-y-8 font-sans">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-3xl md:text-4xl font-black text-slate-900 tracking-tight">My Active Rides</h1>
+          <p className="text-slate-500 text-sm font-medium mt-1">Track your live booked rides, driver bids, and trip status in real-time.</p>
+        </div>
+      </div>
       
       {activeRides.length === 0 ? (
-        <div className="bg-white rounded-3xl p-12 text-center shadow-sm border border-slate-100">
-          <div className="w-20 h-20 bg-slate-50 text-slate-400 rounded-full flex items-center justify-center mx-auto mb-6">
-            <Car className="w-10 h-10" />
+        <div className="bg-white rounded-3xl p-12 text-center border border-slate-100 shadow-sm">
+          <div className="w-16 h-16 bg-blue-50 text-blue-600 rounded-full flex items-center justify-center mx-auto mb-4">
+            <Car className="w-8 h-8" />
           </div>
           <h2 className="text-xl font-bold text-slate-800 mb-2">No Active Rides</h2>
           <p className="text-slate-500 max-w-sm mx-auto mb-6">You don't have any ongoing trips right now. Ready for your next journey?</p>
@@ -175,17 +186,15 @@ export default function MyRides() {
       ) : (
         <div className="space-y-6">
           {activeRides.map((booking: any) => {
-            const trip = booking.trip;
-            const driver = trip?.driver;
-            const vehicle = trip?.vehicle;
             const isAccepted = booking.status === 'ACCEPTED';
+            const realDriverName = booking.driverName || 'Verified Driver';
 
             return (
               <motion.div 
                 key={booking.id}
                 initial={{ opacity: 0, y: 15 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="bg-white rounded-3xl shadow-sm border border-slate-100 overflow-hidden space-y-0"
+                className="bg-white rounded-3xl shadow-sm border border-slate-100 overflow-hidden"
               >
                 {/* Status Header */}
                 <div className={`px-6 py-4 flex items-center justify-between text-white ${
@@ -203,7 +212,7 @@ export default function MyRides() {
                 <div className="p-6 md:p-8 grid grid-cols-1 md:grid-cols-2 gap-8">
                   
                   {/* Left Column: Route */}
-                    <div className="space-y-6">
+                  <div className="space-y-6">
                     <div className="relative">
                       <div className="absolute left-[11px] top-6 bottom-6 w-0.5 bg-slate-200" />
                       
@@ -254,7 +263,7 @@ export default function MyRides() {
                               <span className="text-xs font-semibold text-blue-700">Counter Price: ₦{bid.counterPrice.toLocaleString()}</span>
                             </div>
                             <button
-                              onClick={() => handleAcceptDriverBid(booking.id, bid.counterPrice)}
+                              onClick={() => handleAcceptDriverBid(booking.id, bid)}
                               className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-xs flex items-center gap-1 shadow-md"
                             >
                               <Check className="w-3.5 h-3.5" /> Accept ₦{bid.counterPrice.toLocaleString()}
@@ -269,39 +278,47 @@ export default function MyRides() {
                       <div className="space-y-4">
                         {/* Driver Card */}
                         <div className="flex items-center gap-4 bg-emerald-50 p-4 rounded-2xl border border-emerald-200">
-                          <div className="w-14 h-14 bg-emerald-600 text-white rounded-full flex items-center justify-center flex-shrink-0 font-black text-xl shadow-md">
-                            {(driver?.fullName || booking.driverName || 'D').charAt(0)}
-                          </div>
+                          {booking.driverAvatar ? (
+                            <img src={booking.driverAvatar} alt={realDriverName} className="w-14 h-14 rounded-full object-cover shadow-md border-2 border-emerald-500" />
+                          ) : (
+                            <div className="w-14 h-14 bg-emerald-600 text-white rounded-full flex items-center justify-center flex-shrink-0 font-black text-xl shadow-md uppercase">
+                              {realDriverName.charAt(0)}
+                            </div>
+                          )}
                           <div className="flex-1">
-                            <h3 className="font-bold text-slate-900 text-base">{driver?.fullName || booking.driverName}</h3>
+                            <h3 className="font-bold text-slate-900 text-base">{realDriverName}</h3>
                             <div className="flex items-center gap-1 text-xs font-semibold text-emerald-700 mt-0.5">
                               <Star className="w-3.5 h-3.5 text-amber-500 fill-amber-500" /> 5.0 Star (Verified Driver)
                             </div>
                           </div>
-                          <a href={`tel:${driver?.phoneNumber || '09039725859'}`} className="w-11 h-11 bg-white rounded-full shadow-sm border border-emerald-200 flex items-center justify-center text-emerald-600 hover:bg-emerald-100 transition-colors">
+                          <a href={`tel:${booking.driverPhone || '+2349039725859'}`} className="w-11 h-11 bg-white rounded-full shadow-sm border border-emerald-200 flex items-center justify-center text-emerald-600 hover:bg-emerald-100 transition-colors">
                             <Phone className="w-4 h-4" />
                           </a>
                         </div>
 
                         {/* Vehicle Details */}
-                        {vehicle && (
-                          <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100 flex items-center gap-4">
-                            <div className="w-14 h-11 bg-slate-200 rounded-lg flex flex-col items-center justify-center border border-slate-300">
-                              <div className="text-[9px] font-bold text-slate-600 uppercase tracking-widest">{vehicle.make}</div>
+                        <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100 flex items-center gap-4">
+                          <div className="w-12 h-12 bg-slate-200 rounded-xl flex items-center justify-center border border-slate-300 flex-shrink-0 text-slate-700 font-bold text-xs">
+                            <Car className="w-6 h-6" />
+                          </div>
+                          <div>
+                            <div className="font-bold text-slate-800 text-sm">
+                              {booking.driverVehicle || 'Vehicle info not provided'}
                             </div>
-                            <div>
-                              <div className="font-bold text-slate-800 text-sm">{vehicle.color} {vehicle.make} {vehicle.model}</div>
-                              <div className="flex items-center gap-2 mt-1">
-                                <span className="bg-slate-200 px-2 py-0.5 rounded text-xs font-black text-slate-700 tracking-wider">
-                                  {vehicle.plateNumber}
+                            <div className="flex items-center gap-2 mt-1">
+                              {booking.driverPlate ? (
+                                <span className="bg-slate-200 px-2.5 py-0.5 rounded text-xs font-black text-slate-700 tracking-wider">
+                                  {booking.driverPlate}
                                 </span>
-                                <div className="flex items-center text-[10px] font-bold text-emerald-600 gap-1 bg-emerald-50 px-2 py-0.5 rounded">
-                                  <ShieldCheck className="w-3 h-3" /> Verified Vehicle
-                                </div>
+                              ) : (
+                                <span className="text-xs text-slate-400 font-medium">Plate not registered</span>
+                              )}
+                              <div className="flex items-center text-[10px] font-bold text-emerald-600 gap-1 bg-emerald-50 px-2 py-0.5 rounded">
+                                <ShieldCheck className="w-3 h-3" /> Verified Vehicle
                               </div>
                             </div>
                           </div>
-                        )}
+                        </div>
                       </div>
                     ) : (
                       /* Live Radar Searching Card when waiting for driver bids */
