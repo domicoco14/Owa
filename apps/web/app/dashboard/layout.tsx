@@ -19,20 +19,31 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const fetchProfile = async () => {
     try {
       const { data: { session } } = await supabase.auth.getSession();
-      const meta = session?.user?.user_metadata || {};
       const userId = session?.user?.id || '';
-      const userCacheKey = userId ? `owa_user_profile_${userId}` : 'owa_user_profile';
-      const localCache = typeof window !== 'undefined' ? JSON.parse(localStorage.getItem(userCacheKey) || localStorage.getItem('owa_user_profile') || '{}') : {};
+
+      // GUARD: If no user session exists, default strictly to PASSENGER mode
+      if (!userId || !session?.user) {
+        setActiveMode('PASSENGER');
+        setUserProfile(null);
+        return;
+      }
+
+      const meta = session.user.user_metadata || {};
+      const userCacheKey = `owa_user_profile_${userId}`;
+      const localCache = typeof window !== 'undefined' ? JSON.parse(localStorage.getItem(userCacheKey) || '{}') : {};
 
       const approvedList: any[] = typeof window !== 'undefined' ? JSON.parse(localStorage.getItem('owa_approved_drivers_list') || '[]') : [];
-      const isApprovedInAdminList = approvedList.some((d: any) => (d.email && d.email === session?.user?.email) || (d.id && d.id === userId));
+      const isApprovedInAdminList = approvedList.some((d: any) => (d.email && d.email === session.user.email) || (d.id && d.id === userId));
 
-      const isVerified = meta.isDriverVerified || 
+      // Strict driver verification check tied to user ID
+      const isVerified = (
+        meta.isDriverVerified === true || 
         meta.driverVerificationStatus === 'VERIFIED' || 
-        localCache.isDriverVerified || 
+        localCache.isDriverVerified === true || 
         localCache.driverVerificationStatus === 'VERIFIED' || 
-        isApprovedInAdminList ||
-        session?.user?.email === 'owa.ryde@gmail.com';
+        isApprovedInAdminList === true ||
+        session.user.email === 'owa.ryde@gmail.com'
+      );
 
       const status = isVerified ? 'VERIFIED' : (meta.driverVerificationStatus || localCache.driverVerificationStatus || 'NONE');
 
@@ -46,29 +57,54 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             profilePictureUrl: data.profilePictureUrl || meta.avatar_url || meta.profilePictureUrl || localCache.profilePictureUrl || null,
           };
           setUserProfile(mergedProfile);
-          if (data.activeMode) setActiveMode(data.activeMode);
+          // Only switch to DRIVER mode if verified AND activeMode is set to DRIVER
+          if (data.activeMode === 'DRIVER' && isVerified) {
+            setActiveMode('DRIVER');
+          } else {
+            setActiveMode('PASSENGER');
+          }
           return;
         }
       } catch (err) {
         console.warn('Backend failed, using Supabase session fallback:', err);
       }
 
-      if (session?.user) {
-        setUserProfile({
-          fullName: meta.full_name || meta.fullName || localCache.fullName || session.user.email || null,
-          email: session.user.email,
-          profilePictureUrl: meta.avatar_url || meta.profilePictureUrl || localCache.profilePictureUrl || null,
-          driverVerificationStatus: status,
-          isDriverVerified: isVerified,
-        });
+      setUserProfile({
+        fullName: meta.full_name || meta.fullName || localCache.fullName || session.user.email || null,
+        email: session.user.email,
+        profilePictureUrl: meta.avatar_url || meta.profilePictureUrl || localCache.profilePictureUrl || null,
+        driverVerificationStatus: status,
+        isDriverVerified: isVerified,
+      });
+
+      // Default unverified accounts strictly to PASSENGER mode
+      if (!isVerified) {
+        setActiveMode('PASSENGER');
       }
+
     } catch (sessionErr) {
       console.error('Session fetch failed:', sessionErr);
+      setActiveMode('PASSENGER');
+      setUserProfile(null);
     }
   };
 
   useEffect(() => {
     fetchProfile();
+
+    // Listen to Supabase auth state changes for seamless mobile session restoration
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (session) {
+        fetchProfile();
+      } else {
+        setActiveMode('PASSENGER');
+        setUserProfile(null);
+      }
+    });
+
+    return () => {
+      subscription.unsubscribe();
+    };
   }, []);
 
   const handleToggleMode = async (mode: 'PASSENGER' | 'DRIVER') => {

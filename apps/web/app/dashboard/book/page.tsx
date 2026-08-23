@@ -273,9 +273,12 @@ export default function BookRide() {
       const { data: { session } } = await supabase.auth.getSession();
       const realUserId = user?.id || session?.user?.id || null;
 
-      // GUARD: Block submission if user is not authenticated
-      if (!realUserId) {
-        alert('Your session has expired. Please log in again to book a ride.');
+      // UUID format checker
+      const isUuid = (str: any) => typeof str === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(str);
+
+      // GUARD: Block submission if user is not authenticated or user ID is invalid
+      if (!realUserId || !isUuid(realUserId)) {
+        alert('Session expired — please log in again.');
         setIsSearching(false);
         router.push('/auth');
         return;
@@ -286,10 +289,8 @@ export default function BookRide() {
         session?.user?.email?.split('@')[0] || 
         'Passenger';
 
-      // UUID format checker
-      const isUuid = (str: any) => typeof str === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(str);
-
       const payload: any = {
+        passenger_id: realUserId,
         passenger_name: passengerName,
         pickup_address: pAddress,
         dropoff_address: dAddress,
@@ -301,10 +302,6 @@ export default function BookRide() {
         status: 'SEARCHING',
       };
 
-      if (isUuid(realUserId)) {
-        payload.passenger_id = realUserId;
-      }
-
       // 2. AWAIT insert directly into Supabase Postgres table 'ride_requests'
       const { data: inserted, error: dbErr } = await supabase
         .from('ride_requests')
@@ -313,19 +310,11 @@ export default function BookRide() {
         .single();
 
       if (dbErr) {
-        console.error('Supabase ride_requests insert notice:', dbErr.message);
-        // Fallback: If FK constraint triggered, insert without FK passenger_id column
-        if (dbErr.code === '23503' || dbErr.message?.includes('foreign key')) {
-          delete payload.passenger_id;
-          const { data: retryInsert } = await supabase
-            .from('ride_requests')
-            .insert([payload])
-            .select()
-            .single();
-          if (retryInsert) {
-            console.log('✅ Ride request inserted successfully via fallback! Row ID:', retryInsert.id);
-          }
-        }
+        console.error('Supabase ride_requests insert error:', dbErr.message);
+        alert('Session expired — please log in again.');
+        setIsSearching(false);
+        router.push('/auth');
+        return;
       } else if (inserted) {
         console.log('✅ Ride request inserted successfully! Row ID:', inserted.id);
       }

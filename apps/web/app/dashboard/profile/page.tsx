@@ -183,6 +183,23 @@ export default function ProfilePage() {
     );
   }
 
+  if (!currentUserId) {
+    return (
+      <div className="max-w-xl mx-auto py-16 text-center space-y-6 font-sans">
+        <div className="bg-white rounded-3xl p-10 border border-slate-100 shadow-xl shadow-slate-200/50 space-y-4">
+          <div className="w-16 h-16 bg-blue-50 text-blue-600 rounded-full flex items-center justify-center mx-auto">
+            <User className="w-8 h-8" />
+          </div>
+          <h2 className="text-2xl font-black text-slate-900 tracking-tight">Session Expired</h2>
+          <p className="text-slate-500 text-sm font-medium">Please log in to view and manage your profile details.</p>
+          <a href="/auth" className="inline-block px-8 py-3.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm rounded-2xl shadow-lg shadow-blue-600/20 transition-all">
+            Log In to Ówà
+          </a>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="max-w-4xl mx-auto space-y-8 pb-10 font-sans">
       <div className="flex items-center justify-between">

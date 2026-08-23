@@ -19,18 +19,20 @@ export default function MyRides() {
       const { data: { session } } = await supabase.auth.getSession();
       const realUserId = user?.id || session?.user?.id || null;
 
-      // 1. Fetch directly from Supabase Postgres table 'ride_requests'
-      let query = supabase
-        .from('ride_requests')
-        .select('*')
-        .in('status', ['SEARCHING', 'ACCEPTED'])
-        .order('created_at', { ascending: false });
-
-      if (realUserId) {
-        query = query.eq('passenger_id', realUserId);
+      // GUARD: If no user session exists, return empty list
+      if (!realUserId) {
+        setActiveRides([]);
+        setLoading(false);
+        return;
       }
 
-      const { data: dbRequests, error } = await query;
+      // 1. Fetch directly from Supabase Postgres table 'ride_requests'
+      const { data: dbRequests, error } = await supabase
+        .from('ride_requests')
+        .select('*')
+        .eq('passenger_id', realUserId)
+        .in('status', ['SEARCHING', 'ACCEPTED'])
+        .order('created_at', { ascending: false });
 
       if (dbRequests && dbRequests.length > 0) {
         // Fetch all bids for these requests
@@ -106,6 +108,11 @@ export default function MyRides() {
   useEffect(() => {
     fetchRides();
 
+    // Subscribe to Supabase auth state changes for mobile session restoration
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(() => {
+      fetchRides();
+    });
+
     // Subscribe to Supabase Postgres Realtime changes on ride_requests and ride_bids
     const channel = supabase
       .channel('passenger-realtime')
@@ -118,6 +125,7 @@ export default function MyRides() {
       .subscribe();
 
     return () => {
+      subscription.unsubscribe();
       supabase.removeChannel(channel);
     };
   }, []);
