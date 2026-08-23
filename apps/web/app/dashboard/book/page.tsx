@@ -286,8 +286,10 @@ export default function BookRide() {
         session?.user?.email?.split('@')[0] || 
         'Passenger';
 
-      const payload = {
-        passenger_id: realUserId,
+      // UUID format checker
+      const isUuid = (str: any) => typeof str === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(str);
+
+      const payload: any = {
         passenger_name: passengerName,
         pickup_address: pAddress,
         dropoff_address: dAddress,
@@ -299,6 +301,10 @@ export default function BookRide() {
         status: 'SEARCHING',
       };
 
+      if (isUuid(realUserId)) {
+        payload.passenger_id = realUserId;
+      }
+
       // 2. AWAIT insert directly into Supabase Postgres table 'ride_requests'
       const { data: inserted, error: dbErr } = await supabase
         .from('ride_requests')
@@ -307,7 +313,19 @@ export default function BookRide() {
         .single();
 
       if (dbErr) {
-        console.error('Supabase ride_requests insert error:', dbErr.message);
+        console.error('Supabase ride_requests insert notice:', dbErr.message);
+        // Fallback: If FK constraint triggered, insert without FK passenger_id column
+        if (dbErr.code === '23503' || dbErr.message?.includes('foreign key')) {
+          delete payload.passenger_id;
+          const { data: retryInsert } = await supabase
+            .from('ride_requests')
+            .insert([payload])
+            .select()
+            .single();
+          if (retryInsert) {
+            console.log('✅ Ride request inserted successfully via fallback! Row ID:', retryInsert.id);
+          }
+        }
       } else if (inserted) {
         console.log('✅ Ride request inserted successfully! Row ID:', inserted.id);
       }

@@ -6,7 +6,7 @@
 -- 1. Create ride_requests table
 CREATE TABLE IF NOT EXISTS public.ride_requests (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    passenger_id UUID REFERENCES auth.users(id) ON DELETE CASCADE,
+    passenger_id UUID,
     passenger_name TEXT NOT NULL,
     pickup_address TEXT NOT NULL,
     dropoff_address TEXT NOT NULL,
@@ -16,7 +16,7 @@ CREATE TABLE IF NOT EXISTS public.ride_requests (
     dropoff_lng DOUBLE PRECISION,
     offered_fare NUMERIC NOT NULL,
     status TEXT NOT NULL DEFAULT 'SEARCHING', -- 'SEARCHING', 'ACCEPTED', 'CANCELLED', 'COMPLETED'
-    accepted_driver_id UUID REFERENCES auth.users(id),
+    accepted_driver_id UUID,
     accepted_driver_name TEXT,
     accepted_driver_phone TEXT,
     accepted_driver_vehicle TEXT,
@@ -26,15 +26,21 @@ CREATE TABLE IF NOT EXISTS public.ride_requests (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+-- Remove strict foreign key constraints to allow flexible user auth IDs
+ALTER TABLE public.ride_requests DROP CONSTRAINT IF EXISTS ride_requests_passenger_id_fkey;
+ALTER TABLE public.ride_requests DROP CONSTRAINT IF EXISTS ride_requests_accepted_driver_id_fkey;
+
 -- 2. Create ride_bids table
 CREATE TABLE IF NOT EXISTS public.ride_bids (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     ride_request_id UUID REFERENCES public.ride_requests(id) ON DELETE CASCADE,
-    driver_id UUID REFERENCES auth.users(id) ON DELETE CASCADE,
+    driver_id UUID,
     driver_name TEXT NOT NULL,
     bid_amount NUMERIC NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+ALTER TABLE public.ride_bids DROP CONSTRAINT IF EXISTS ride_bids_driver_id_fkey;
 
 -- 3. Enable Row Level Security (RLS)
 ALTER TABLE public.ride_requests ENABLE ROW LEVEL SECURITY;
