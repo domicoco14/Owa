@@ -272,7 +272,19 @@ export default function BookRide() {
       const { data: { user } } = await supabase.auth.getUser();
       const { data: { session } } = await supabase.auth.getSession();
       const realUserId = user?.id || session?.user?.id || null;
-      const passengerName = userProfile?.fullName || user?.user_metadata?.full_name || session?.user?.user_metadata?.full_name || 'Passenger';
+
+      // GUARD: Block submission if user is not authenticated
+      if (!realUserId) {
+        alert('Your session has expired. Please log in again to book a ride.');
+        setIsSearching(false);
+        router.push('/auth');
+        return;
+      }
+
+      const passengerName = user?.user_metadata?.full_name || 
+        session?.user?.user_metadata?.full_name || 
+        session?.user?.email?.split('@')[0] || 
+        'Passenger';
 
       const payload = {
         passenger_id: realUserId,

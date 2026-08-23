@@ -27,7 +27,7 @@ export default function MyRides() {
         .order('created_at', { ascending: false });
 
       if (realUserId) {
-        query = query.or(`passenger_id.eq.${realUserId},passenger_id.is.null`);
+        query = query.eq('passenger_id', realUserId);
       }
 
       const { data: dbRequests, error } = await query;
