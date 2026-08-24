@@ -1,0 +1,24 @@
+# ====================================================================
+# ÓWÀ BACKEND — RENDER BLUEPRINT CONFIGURATION (render.yaml)
+# Automatic 1-Click Deployment for NestJS Backend API
+# ====================================================================
+services:
+  - type: web
+    name: owa-backend-api
+    env: node
+    region: frankfurt
+    plan: free
+    rootDir: apps/api
+    buildCommand: npm install && npx prisma generate && npm run build
+    startCommand: npm run start:prod
+    envVars:
+      - key: DATABASE_URL
+        value: postgresql://postgres.hqgqhiwjatddttxpkjqk:Shareride2026@aws-1-eu-central-1.pooler.supabase.com:5432/postgres
+      - key: DIRECT_URL
+        value: postgresql://postgres.hqgqhiwjatddttxpkjqk:Shareride2026@aws-1-eu-central-1.pooler.supabase.com:5432/postgres
+      - key: SUPABASE_JWT_SECRET
+        value: srerAsAKFbUlTPqjdqdl1ETwvQqOYijPKAIYqfXHAyWTEUixmYSfgSZ74sWtGpT4UN5eq/U6zhkO7PL7Jx6iFA==
+      - key: NEXT_PUBLIC_SUPABASE_URL
+        value: https://hqgqhiwjatddttxpkjqk.supabase.co
+      - key: NEXT_PUBLIC_SUPABASE_ANON_KEY
+        value: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhxZ3FoaXdqYXRkZHR0eHBranFrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzc1NzA0ODksImV4cCI6MjA5MzE0NjQ4OX0.D4I8IPRJgXkWLmPbTZX06ZTdFm8gzoF-tPv7ERYLWYE
