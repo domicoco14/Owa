@@ -10,6 +10,7 @@ import Link from 'next/link';
 export default function MyRides() {
   const [activeRides, setActiveRides] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [currentMode, setCurrentMode] = useState<'PASSENGER' | 'DRIVER'>('PASSENGER');
 
   const fetchRides = async () => {
     let ridesList: any[] = [];
@@ -26,15 +27,37 @@ export default function MyRides() {
         return;
       }
 
-      // 1. Fetch from Supabase Postgres table 'ride_requests' where user is passenger OR accepted driver
-      const { data: dbRequests, error } = await supabase
-        .from('ride_requests')
-        .select('*')
-        .or(`passenger_id.eq.${realUserId},accepted_driver_id.eq.${realUserId}`)
-        .in('status', ['SEARCHING', 'ACCEPTED'])
-        .order('created_at', { ascending: false });
+      // Determine active mode from user-scoped localStorage
+      const userModeKey = `owa_active_mode_${realUserId}`;
+      const savedMode = typeof window !== 'undefined' ? localStorage.getItem(userModeKey) : null;
+      const metaMode = user?.user_metadata?.activeMode || session?.user?.user_metadata?.activeMode;
+      const activeMode = savedMode === 'DRIVER' || metaMode === 'DRIVER' ? 'DRIVER' : 'PASSENGER';
 
-      if (dbRequests && dbRequests.length > 0) {
+      setCurrentMode(activeMode);
+
+      let dbRequests: any[] = [];
+
+      if (activeMode === 'DRIVER') {
+        // DRIVER MODE: Query ONLY accepted rides where this user is the driver
+        const { data } = await supabase
+          .from('ride_requests')
+          .select('*')
+          .eq('accepted_driver_id', realUserId)
+          .eq('status', 'ACCEPTED')
+          .order('created_at', { ascending: false });
+        dbRequests = data || [];
+      } else {
+        // PASSENGER MODE: Query ONLY rides requested by this passenger
+        const { data } = await supabase
+          .from('ride_requests')
+          .select('*')
+          .eq('passenger_id', realUserId)
+          .in('status', ['SEARCHING', 'ACCEPTED'])
+          .order('created_at', { ascending: false });
+        dbRequests = data || [];
+      }
+
+      if (dbRequests.length > 0) {
         // Fetch all bids for these requests
         const requestIds = dbRequests.map(r => r.id);
         const { data: dbBids } = await supabase
@@ -44,7 +67,7 @@ export default function MyRides() {
 
         dbRequests.forEach((r: any) => {
           const isAccepted = r.status === 'ACCEPTED';
-          const isDriverView = r.accepted_driver_id === realUserId;
+          const isDriverView = activeMode === 'DRIVER';
           const bidsForRide = (dbBids || []).filter(b => b.ride_request_id === r.id);
 
           ridesList.push({
@@ -86,8 +109,8 @@ export default function MyRides() {
       console.warn('Supabase DB fetch notice:', dbErr);
     }
 
-    // Fallback: Check Local Persistence if DB is empty
-    if (ridesList.length === 0 && typeof window !== 'undefined') {
+    // Fallback: Check Local Persistence if DB is empty (Passenger only)
+    if (ridesList.length === 0 && typeof window !== 'undefined' && currentMode === 'PASSENGER') {
       const stored = JSON.parse(localStorage.getItem('owa_active_ride_requests') || '[]');
       if (Array.isArray(stored) && stored.length > 0) {
         stored.forEach((r: any) => {
@@ -113,6 +136,15 @@ export default function MyRides() {
   useEffect(() => {
     fetchRides();
 
+    const handleModeChange = () => {
+      fetchRides();
+    };
+
+    if (typeof window !== 'undefined') {
+      window.addEventListener('owa_mode_change', handleModeChange);
+      window.addEventListener('storage', handleModeChange);
+    }
+
     // Subscribe to Supabase auth state changes for mobile session restoration
     const { data: { subscription } } = supabase.auth.onAuthStateChange(() => {
       fetchRides();
@@ -130,6 +162,10 @@ export default function MyRides() {
       .subscribe();
 
     return () => {
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('owa_mode_change', handleModeChange);
+        window.removeEventListener('storage', handleModeChange);
+      }
       subscription.unsubscribe();
       supabase.removeChannel(channel);
     };
@@ -180,8 +216,14 @@ export default function MyRides() {
     <div className="p-6 md:p-10 max-w-7xl mx-auto space-y-8 font-sans">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl md:text-4xl font-black text-slate-900 tracking-tight">My Active Rides</h1>
-          <p className="text-slate-500 text-sm font-medium mt-1">Track your live booked rides, driver bids, and trip status in real-time.</p>
+          <h1 className="text-3xl md:text-4xl font-black text-slate-900 tracking-tight">
+            {currentMode === 'DRIVER' ? 'My Driving Trips' : 'My Active Rides'}
+          </h1>
+          <p className="text-slate-500 text-sm font-medium mt-1">
+            {currentMode === 'DRIVER' 
+              ? 'View your active accepted driving assignments and passenger details.' 
+              : 'Track your live booked rides, driver bids, and trip status in real-time.'}
+          </p>
         </div>
       </div>
       
@@ -190,10 +232,19 @@ export default function MyRides() {
           <div className="w-16 h-16 bg-blue-50 text-blue-600 rounded-full flex items-center justify-center mx-auto mb-4">
             <Car className="w-8 h-8" />
           </div>
-          <h2 className="text-xl font-bold text-slate-800 mb-2">No Active Rides</h2>
-          <p className="text-slate-500 max-w-sm mx-auto mb-6">You don't have any ongoing trips right now. Ready for your next journey?</p>
-          <Link href="/dashboard/book" className="inline-block px-8 py-3.5 bg-blue-600 text-white font-bold rounded-2xl shadow-lg shadow-blue-600/20 hover:bg-blue-700 transition-colors text-sm">
-            Book a Ride Now
+          <h2 className="text-xl font-bold text-slate-800 mb-2">
+            {currentMode === 'DRIVER' ? 'No Active Driver Trips' : 'No Active Rides'}
+          </h2>
+          <p className="text-slate-500 max-w-sm mx-auto mb-6">
+            {currentMode === 'DRIVER' 
+              ? 'You do not have any accepted trips right now. Head to the Command Center to accept new passenger requests!' 
+              : 'You don\'t have any ongoing trips right now. Ready for your next journey?'}
+          </p>
+          <Link 
+            href={currentMode === 'DRIVER' ? '/dashboard/drive' : '/dashboard/book'} 
+            className="inline-block px-8 py-3.5 bg-blue-600 text-white font-bold rounded-2xl shadow-lg shadow-blue-600/20 hover:bg-blue-700 transition-colors text-sm"
+          >
+            {currentMode === 'DRIVER' ? 'Go to Command Center' : 'Book a Ride Now'}
           </Link>
         </div>
       ) : (
@@ -255,7 +306,7 @@ export default function MyRides() {
                     {isAccepted && (
                       <div className="bg-emerald-50 rounded-2xl p-4 border border-emerald-100 flex items-center justify-between text-xs">
                         <div className="text-emerald-700 font-bold uppercase tracking-wider">
-                          {isDriverView ? 'Passenger Contact' : 'Driver Arrival ETA'}
+                          {isDriverView ? 'Passenger Name' : 'Driver Arrival ETA'}
                         </div>
                         <div className="font-black text-emerald-900 text-sm flex items-center gap-1.5">
                           <Clock className="w-4 h-4 text-emerald-600" /> 

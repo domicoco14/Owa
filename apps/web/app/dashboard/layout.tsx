@@ -126,12 +126,14 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         setActiveMode('DRIVER');
         if (userId && typeof window !== 'undefined') {
           localStorage.setItem(`owa_active_mode_${userId}`, 'DRIVER');
+          window.dispatchEvent(new Event('owa_mode_change'));
         }
         router.push('/dashboard/drive');
       } else {
         setActiveMode('PASSENGER');
         if (userId && typeof window !== 'undefined') {
           localStorage.setItem(`owa_active_mode_${userId}`, 'PASSENGER');
+          window.dispatchEvent(new Event('owa_mode_change'));
         }
         router.push('/dashboard/driver-portal');
       }
@@ -139,6 +141,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       setActiveMode('PASSENGER');
       if (userId && typeof window !== 'undefined') {
         localStorage.setItem(`owa_active_mode_${userId}`, 'PASSENGER');
+        window.dispatchEvent(new Event('owa_mode_change'));
       }
       router.push('/dashboard');
     }
