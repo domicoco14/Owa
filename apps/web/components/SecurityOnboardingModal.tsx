@@ -2,21 +2,23 @@
 
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
-import { User, Calendar, MapPin, Phone, UploadCloud, ShieldCheck } from 'lucide-react';
+import { User, Calendar, MapPin, Phone, UploadCloud, ShieldCheck, X } from 'lucide-react';
 import { apiFetch } from '../lib/api';
+import { supabase } from '../lib/supabase';
 
 interface OnboardingProps {
   user: any;
   onComplete: () => void;
+  onClose?: () => void;
 }
 
-export default function SecurityOnboardingModal({ user, onComplete }: OnboardingProps) {
+export default function SecurityOnboardingModal({ user, onComplete, onClose }: OnboardingProps) {
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   
   const [formData, setFormData] = useState({
-    fullName: user?.fullName || '',
-    phoneNumber: user?.phoneNumber || '',
+    fullName: user?.fullName || user?.full_name || '',
+    phoneNumber: user?.phoneNumber || user?.phone || '',
     dateOfBirth: user?.dateOfBirth ? new Date(user.dateOfBirth).toISOString().split('T')[0] : '',
     gender: user?.gender || '',
     emergencyContactName: user?.emergencyContactName || '',
@@ -34,14 +36,54 @@ export default function SecurityOnboardingModal({ user, onComplete }: Onboarding
     setErrorMsg('');
 
     try {
+      // 1. Try legacy API endpoint if backend exists
       await apiFetch('/users/onboard', {
         method: 'PATCH',
         body: JSON.stringify(formData)
-      });
-      onComplete(); // Triggers reload/refresh on parent
+      }).catch(() => null);
+
+      // 2. Direct Supabase user_metadata & localStorage persistence
+      const { data: { user: currentUser } } = await supabase.auth.getUser();
+      if (currentUser) {
+        const userCacheKey = `owa_user_profile_${currentUser.id}`;
+        const localCache = typeof window !== 'undefined' ? JSON.parse(localStorage.getItem(userCacheKey) || '{}') : {};
+        const updatedCache = { ...localCache, ...formData };
+        if (typeof window !== 'undefined') {
+          localStorage.setItem(userCacheKey, JSON.stringify(updatedCache));
+        }
+
+        await supabase.auth.updateUser({
+          data: {
+            fullName: formData.fullName,
+            full_name: formData.fullName,
+            phoneNumber: formData.phoneNumber,
+            phone: formData.phoneNumber,
+            dateOfBirth: formData.dateOfBirth,
+            gender: formData.gender,
+            city: formData.city,
+            emergencyContactName: formData.emergencyContactName,
+            emergencyContactPhone: formData.emergencyContactPhone,
+          }
+        });
+      }
+
+      if (typeof window !== 'undefined') {
+        sessionStorage.removeItem('owa_emergency_dismissed');
+      }
+
+      onComplete();
     } catch (err: any) {
-      setErrorMsg(err.message || 'Failed to submit onboarding profile');
+      setErrorMsg(err.message || 'Failed to save safety profile');
       setLoading(false);
+    }
+  };
+
+  const handleDismiss = () => {
+    if (typeof window !== 'undefined') {
+      sessionStorage.setItem('owa_emergency_dismissed', 'true');
+    }
+    if (onClose) {
+      onClose();
     }
   };
 
@@ -51,13 +93,23 @@ export default function SecurityOnboardingModal({ user, onComplete }: Onboarding
         initial={{ opacity: 0, scale: 0.9, y: 20 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         transition={{ duration: 0.4, type: 'spring' }}
-        className="w-full max-w-2xl bg-white rounded-[2rem] shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
+        className="w-full max-w-2xl bg-white rounded-[2rem] shadow-2xl overflow-hidden flex flex-col max-h-[90vh] relative"
       >
         <div className="bg-gradient-to-r from-blue-600 to-indigo-700 p-8 text-white relative">
-          <ShieldCheck className="absolute top-8 right-8 h-16 w-16 opacity-20" />
-          <h2 className="text-3xl font-black mb-2">Complete Your Safety Profile</h2>
+          {onClose && (
+            <button 
+              type="button"
+              onClick={handleDismiss}
+              className="absolute top-6 right-6 p-2 text-white/80 hover:text-white hover:bg-white/10 rounded-full transition-colors z-10"
+              title="Remind Me Later"
+            >
+              <X className="w-6 h-6" />
+            </button>
+          )}
+          <ShieldCheck className="absolute top-8 right-16 h-16 w-16 opacity-20" />
+          <h2 className="text-3xl font-black mb-2">Emergency Contact Needed</h2>
           <p className="text-blue-100 font-medium max-w-md">
-            At Ówà, safety is our top priority. We need a few more details before you can start booking or driving. This information is kept strictly confidential.
+            At Ówà, your safety is our top priority. Please provide your emergency contact details so we can reach your trusted contact if needed.
           </p>
         </div>
 
@@ -71,96 +123,9 @@ export default function SecurityOnboardingModal({ user, onComplete }: Onboarding
           <form onSubmit={handleSubmit} className="space-y-6">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               
-              {/* Full Name */}
-              <div className="space-y-2">
-                <label className="text-xs font-bold text-slate-500 uppercase">Full Name *</label>
-                <div className="relative">
-                  <User className="absolute left-4 top-3.5 h-5 w-5 text-slate-400" />
-                  <input
-                    type="text"
-                    name="fullName"
-                    required
-                    value={formData.fullName}
-                    onChange={handleChange}
-                    className="w-full pl-12 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none transition-all"
-                    placeholder="John Doe"
-                  />
-                </div>
-              </div>
-
-              {/* Phone Number */}
-              <div className="space-y-2">
-                <label className="text-xs font-bold text-slate-500 uppercase">Phone Number *</label>
-                <div className="relative">
-                  <Phone className="absolute left-4 top-3.5 h-5 w-5 text-slate-400" />
-                  <input
-                    type="tel"
-                    name="phoneNumber"
-                    required
-                    value={formData.phoneNumber}
-                    onChange={handleChange}
-                    className="w-full pl-12 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none transition-all"
-                    placeholder="+234 800 000 0000"
-                  />
-                </div>
-              </div>
-
-              {/* Date of Birth */}
-              <div className="space-y-2">
-                <label className="text-xs font-bold text-slate-500 uppercase">Date of Birth *</label>
-                <div className="relative">
-                  <Calendar className="absolute left-4 top-3.5 h-5 w-5 text-slate-400" />
-                  <input
-                    type="date"
-                    name="dateOfBirth"
-                    required
-                    value={formData.dateOfBirth}
-                    onChange={handleChange}
-                    className="w-full pl-12 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none transition-all text-slate-700"
-                  />
-                </div>
-              </div>
-
-              {/* Gender */}
-              <div className="space-y-2">
-                <label className="text-xs font-bold text-slate-500 uppercase">Gender *</label>
-                <div className="relative">
-                  <User className="absolute left-4 top-3.5 h-5 w-5 text-slate-400" />
-                  <select
-                    name="gender"
-                    required
-                    value={formData.gender}
-                    onChange={handleChange}
-                    className="w-full pl-12 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none transition-all appearance-none text-slate-700"
-                  >
-                    <option value="" disabled>Select gender</option>
-                    <option value="Male">Male</option>
-                    <option value="Female">Female</option>
-                    <option value="Prefer not to say">Prefer not to say</option>
-                  </select>
-                </div>
-              </div>
-
-              {/* City */}
-              <div className="space-y-2">
-                <label className="text-xs font-bold text-slate-500 uppercase">Home City / Area *</label>
-                <div className="relative">
-                  <MapPin className="absolute left-4 top-3.5 h-5 w-5 text-slate-400" />
-                  <input
-                    type="text"
-                    name="city"
-                    required
-                    value={formData.city}
-                    onChange={handleChange}
-                    className="w-full pl-12 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none transition-all"
-                    placeholder="e.g. Lekki, Lagos"
-                  />
-                </div>
-              </div>
-
               {/* Emergency Contact Name */}
-              <div className="space-y-2">
-                <label className="text-xs font-bold text-slate-500 uppercase">Emergency Contact Name *</label>
+              <div className="space-y-2 md:col-span-2">
+                <label className="text-xs font-bold text-slate-700 uppercase tracking-wider">Emergency Contact Name *</label>
                 <div className="relative">
                   <User className="absolute left-4 top-3.5 h-5 w-5 text-slate-400" />
                   <input
@@ -169,15 +134,15 @@ export default function SecurityOnboardingModal({ user, onComplete }: Onboarding
                     required
                     value={formData.emergencyContactName}
                     onChange={handleChange}
-                    className="w-full pl-12 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none transition-all"
-                    placeholder="Jane Doe"
+                    className="w-full pl-12 pr-4 py-3.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 font-medium focus:ring-2 focus:ring-blue-500 focus:outline-none transition-all"
+                    placeholder="e.g. Olajire Akinsola (Father / Spouse / Kin)"
                   />
                 </div>
               </div>
 
               {/* Emergency Contact Phone */}
-              <div className="space-y-2">
-                <label className="text-xs font-bold text-slate-500 uppercase">Emergency Contact Phone *</label>
+              <div className="space-y-2 md:col-span-2">
+                <label className="text-xs font-bold text-slate-700 uppercase tracking-wider">Emergency Contact Phone Number *</label>
                 <div className="relative">
                   <Phone className="absolute left-4 top-3.5 h-5 w-5 text-slate-400" />
                   <input
@@ -186,7 +151,39 @@ export default function SecurityOnboardingModal({ user, onComplete }: Onboarding
                     required
                     value={formData.emergencyContactPhone}
                     onChange={handleChange}
-                    className="w-full pl-12 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none transition-all"
+                    className="w-full pl-12 pr-4 py-3.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 font-medium focus:ring-2 focus:ring-blue-500 focus:outline-none transition-all"
+                    placeholder="e.g. +234 805 488 2508"
+                  />
+                </div>
+              </div>
+
+              {/* Full Name */}
+              <div className="space-y-2">
+                <label className="text-xs font-bold text-slate-500 uppercase">Your Full Name</label>
+                <div className="relative">
+                  <User className="absolute left-4 top-3.5 h-5 w-5 text-slate-400" />
+                  <input
+                    type="text"
+                    name="fullName"
+                    value={formData.fullName}
+                    onChange={handleChange}
+                    className="w-full pl-12 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 focus:ring-2 focus:ring-blue-500 focus:outline-none transition-all"
+                    placeholder="John Doe"
+                  />
+                </div>
+              </div>
+
+              {/* Phone Number */}
+              <div className="space-y-2">
+                <label className="text-xs font-bold text-slate-500 uppercase">Your Phone Number</label>
+                <div className="relative">
+                  <Phone className="absolute left-4 top-3.5 h-5 w-5 text-slate-400" />
+                  <input
+                    type="tel"
+                    name="phoneNumber"
+                    value={formData.phoneNumber}
+                    onChange={handleChange}
+                    className="w-full pl-12 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 focus:ring-2 focus:ring-blue-500 focus:outline-none transition-all"
                     placeholder="+234 800 000 0000"
                   />
                 </div>
@@ -194,30 +191,23 @@ export default function SecurityOnboardingModal({ user, onComplete }: Onboarding
 
             </div>
 
-            {/* Optional ID Upload (Placeholder UI for now) */}
-            <div className="mt-8 p-6 bg-blue-50/50 rounded-2xl border border-blue-100 flex items-start gap-4">
-              <div className="p-3 bg-blue-100 text-blue-600 rounded-xl">
-                <UploadCloud className="w-6 h-6" />
-              </div>
-              <div>
-                <h4 className="font-bold text-slate-800">Become a Verified Passenger (Optional)</h4>
-                <p className="text-sm text-slate-600 mt-1 mb-3">
-                  Upload a valid ID to get a green verified badge. Drivers are 80% more likely to accept verified passengers.
-                </p>
-                <button type="button" className="text-sm font-semibold text-blue-600 hover:text-blue-700 bg-white px-4 py-2 rounded-lg shadow-sm border border-slate-200 transition-all">
-                  Upload ID Document
-                </button>
-              </div>
-            </div>
-
-            <div className="pt-6 mt-6 border-t border-slate-100">
+            <div className="pt-4 flex flex-col sm:flex-row gap-3">
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold py-4 rounded-xl shadow-lg transition-all"
+                className="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold py-3.5 rounded-xl shadow-lg shadow-blue-600/20 transition-all text-sm"
               >
-                {loading ? 'Saving Profile...' : 'Complete Profile & Continue'}
+                {loading ? 'Saving Contact...' : 'Save Emergency Contact'}
               </button>
+              {onClose && (
+                <button
+                  type="button"
+                  onClick={handleDismiss}
+                  className="px-6 py-3.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl transition-all text-sm"
+                >
+                  Remind Me Later
+                </button>
+              )}
             </div>
           </form>
         </div>

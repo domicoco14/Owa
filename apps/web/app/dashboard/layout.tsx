@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { apiFetch } from '../../lib/api';
 import { supabase } from '../../lib/supabase';
 import { Sidebar } from '../../components/Sidebar';
@@ -10,6 +10,8 @@ import SecurityOnboardingModal from '../../components/SecurityOnboardingModal';
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
+  const pathname = usePathname();
+  
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [activeMode, setActiveMode] = useState<'PASSENGER' | 'DRIVER'>('PASSENGER');
   
@@ -25,6 +27,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       if (!userId || !session?.user) {
         setActiveMode('PASSENGER');
         setUserProfile(null);
+        setNeedsOnboarding(false);
         return;
       }
 
@@ -47,45 +50,51 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
       const status = isVerified ? 'VERIFIED' : (meta.driverVerificationStatus || localCache.driverVerificationStatus || 'NONE');
 
-      try {
-        const data = await apiFetch('/users/me');
-        if (data) {
-          const mergedProfile = {
-            ...data,
-            driverVerificationStatus: status,
-            isDriverVerified: isVerified,
-            profilePictureUrl: data.profilePictureUrl || meta.avatar_url || meta.profilePictureUrl || localCache.profilePictureUrl || null,
-          };
-          setUserProfile(mergedProfile);
-          // Only switch to DRIVER mode if verified AND activeMode is set to DRIVER
-          if (data.activeMode === 'DRIVER' && isVerified) {
-            setActiveMode('DRIVER');
-          } else {
-            setActiveMode('PASSENGER');
-          }
-          return;
-        }
-      } catch (err) {
-        console.warn('Backend failed, using Supabase session fallback:', err);
-      }
+      const emergencyName = meta.emergencyContactName || localCache.emergencyContactName || '';
+      const emergencyPhone = meta.emergencyContactPhone || localCache.emergencyContactPhone || '';
 
-      setUserProfile({
-        fullName: meta.full_name || meta.fullName || localCache.fullName || session.user.email || null,
+      const currentProfile = {
+        id: userId,
         email: session.user.email,
+        fullName: meta.full_name || meta.fullName || localCache.fullName || session.user.email || 'Ówà User',
+        phoneNumber: meta.phone || meta.phoneNumber || localCache.phoneNumber || '',
         profilePictureUrl: meta.avatar_url || meta.profilePictureUrl || localCache.profilePictureUrl || null,
         driverVerificationStatus: status,
         isDriverVerified: isVerified,
-      });
+        emergencyContactName: emergencyName,
+        emergencyContactPhone: emergencyPhone,
+      };
 
-      // Default unverified accounts strictly to PASSENGER mode
-      if (!isVerified) {
+      setUserProfile(currentProfile);
+
+      // Determine active mode from user-scoped localStorage & current pathname (Single Source of Truth)
+      const userModeKey = `owa_active_mode_${userId}`;
+      const savedMode = typeof window !== 'undefined' ? localStorage.getItem(userModeKey) : null;
+      const isDriverRoute = pathname.startsWith('/dashboard/drive') || pathname.startsWith('/dashboard/vehicle');
+
+      if (isVerified && (savedMode === 'DRIVER' || isDriverRoute)) {
+        setActiveMode('DRIVER');
+      } else {
         setActiveMode('PASSENGER');
+      }
+
+      // Check emergency contact popup requirement (~2 second delay)
+      const isEmergencyMissing = !emergencyName.trim() || !emergencyPhone.trim();
+      const isDismissedThisSession = typeof window !== 'undefined' && sessionStorage.getItem('owa_emergency_dismissed') === 'true';
+
+      if (isEmergencyMissing && !isDismissedThisSession) {
+        setTimeout(() => {
+          setNeedsOnboarding(true);
+        }, 2000);
+      } else {
+        setNeedsOnboarding(false);
       }
 
     } catch (sessionErr) {
       console.error('Session fetch failed:', sessionErr);
       setActiveMode('PASSENGER');
       setUserProfile(null);
+      setNeedsOnboarding(false);
     }
   };
 
@@ -99,33 +108,44 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       } else {
         setActiveMode('PASSENGER');
         setUserProfile(null);
+        setNeedsOnboarding(false);
       }
     });
 
     return () => {
       subscription.unsubscribe();
     };
-  }, []);
+  }, [pathname]);
 
   const handleToggleMode = async (mode: 'PASSENGER' | 'DRIVER') => {
+    const userId = userProfile?.id || '';
+
     if (mode === 'DRIVER') {
       const isVerified = userProfile?.isDriverVerified || userProfile?.driverVerificationStatus === 'VERIFIED' || userProfile?.email === 'owa.ryde@gmail.com';
       if (isVerified) {
         setActiveMode('DRIVER');
+        if (userId && typeof window !== 'undefined') {
+          localStorage.setItem(`owa_active_mode_${userId}`, 'DRIVER');
+        }
         router.push('/dashboard/drive');
       } else {
         setActiveMode('PASSENGER');
+        if (userId && typeof window !== 'undefined') {
+          localStorage.setItem(`owa_active_mode_${userId}`, 'PASSENGER');
+        }
         router.push('/dashboard/driver-portal');
       }
     } else {
       setActiveMode('PASSENGER');
+      if (userId && typeof window !== 'undefined') {
+        localStorage.setItem(`owa_active_mode_${userId}`, 'PASSENGER');
+      }
       router.push('/dashboard');
     }
 
     try {
-      await apiFetch('/users/mode', {
-        method: 'PATCH',
-        body: JSON.stringify({ mode })
+      await supabase.auth.updateUser({
+        data: { activeMode: mode }
       });
     } catch (err: any) {
       console.warn('Mode switch notice:', err);
@@ -138,7 +158,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       {needsOnboarding && (
         <SecurityOnboardingModal 
           user={userProfile} 
-          onComplete={fetchProfile} 
+          onComplete={() => {
+            setNeedsOnboarding(false);
+            fetchProfile();
+          }}
+          onClose={() => setNeedsOnboarding(false)}
         />
       )}
 
