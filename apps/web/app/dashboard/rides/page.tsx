@@ -6,11 +6,14 @@ import { MapPin, Navigation, Clock, Car, Phone, Star, ShieldCheck, User, Check, 
 import { apiFetch } from '../../../lib/api';
 import { supabase } from '../../../lib/supabase';
 import Link from 'next/link';
+import { DriverNavigationMap } from '../../../components/DriverNavigationMap';
+import { PassengerTrackingMap } from '../../../components/PassengerTrackingMap';
 
 export default function MyRides() {
   const [activeRides, setActiveRides] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [currentMode, setCurrentMode] = useState<'PASSENGER' | 'DRIVER'>('PASSENGER');
+  const [userId, setUserId] = useState<string | null>(null);
 
   const fetchRides = async () => {
     let ridesList: any[] = [];
@@ -19,6 +22,7 @@ export default function MyRides() {
       const { data: { user } } = await supabase.auth.getUser();
       const { data: { session } } = await supabase.auth.getSession();
       const realUserId = user?.id || session?.user?.id || null;
+      setUserId(realUserId);
 
       // GUARD: If no user session exists, return empty list
       if (!realUserId) {
@@ -74,10 +78,15 @@ export default function MyRides() {
             id: r.id,
             pickupLocation: r.pickup_address,
             dropoffLocation: r.dropoff_address,
+            pickupLat: r.pickup_lat,
+            pickupLng: r.pickup_lng,
+            dropoffLat: r.dropoff_lat,
+            dropoffLng: r.dropoff_lng,
             fareAmount: r.accepted_fare || r.offered_fare,
             status: r.status || 'SEARCHING',
             isDriverView,
             passengerName: r.passenger_name || 'Passenger',
+            acceptedDriverId: r.accepted_driver_id,
             counterBids: bidsForRide.map(b => ({
               id: b.id,
               driverName: b.driver_name,
@@ -195,6 +204,7 @@ export default function MyRides() {
         ...r, 
         status: 'ACCEPTED', 
         fareAmount: bid.counterPrice, 
+        acceptedDriverId: bid.driverId,
         driverName: bid.driverName,
         driverPhone: bid.driverPhone,
         driverVehicle: bid.driverVehicle,
@@ -259,7 +269,7 @@ export default function MyRides() {
                 key={booking.id}
                 initial={{ opacity: 0, y: 15 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="bg-white rounded-3xl shadow-sm border border-slate-100 overflow-hidden"
+                className="bg-white rounded-3xl shadow-sm border border-slate-100 overflow-hidden space-y-6"
               >
                 {/* Status Header */}
                 <div className={`px-6 py-4 flex items-center justify-between text-white ${
@@ -276,9 +286,40 @@ export default function MyRides() {
                   </div>
                 </div>
 
-                <div className="p-6 md:p-8 grid grid-cols-1 md:grid-cols-2 gap-8">
+                {/* --- LIVE NAVIGATION & MAP DISPLAY SECTION --- */}
+                {isAccepted && (
+                  <div className="px-6 md:px-8">
+                    {isDriverView ? (
+                      /* DRIVER NAVIGATION MAP: Broadcasts GPS & Draws Route to Pickup */
+                      <DriverNavigationMap
+                        driverId={userId || booking.acceptedDriverId}
+                        rideId={booking.id}
+                        passengerName={booking.passengerName}
+                        passengerPhone={booking.driverPhone}
+                        pickupAddress={booking.pickupLocation}
+                        dropoffAddress={booking.dropoffLocation}
+                        pickupLat={booking.pickupLat}
+                        pickupLng={booking.pickupLng}
+                        onRideComplete={fetchRides}
+                      />
+                    ) : (
+                      /* PASSENGER TRACKING MAP: Listens via Realtime to Driver GPS & Displays Live ETA */
+                      booking.acceptedDriverId && (
+                        <PassengerTrackingMap
+                          driverId={booking.acceptedDriverId}
+                          driverName={realDriverName}
+                          pickupAddress={booking.pickupLocation}
+                          pickupLat={booking.pickupLat}
+                          pickupLng={booking.pickupLng}
+                        />
+                      )
+                    )}
+                  </div>
+                )}
+
+                <div className="p-6 md:p-8 pt-0 grid grid-cols-1 md:grid-cols-2 gap-8">
                   
-                  {/* Left Column: Route */}
+                  {/* Left Column: Route Details */}
                   <div className="space-y-6">
                     <div className="relative">
                       <div className="absolute left-[11px] top-6 bottom-6 w-0.5 bg-slate-200" />
@@ -301,25 +342,12 @@ export default function MyRides() {
                         </div>
                       </div>
                     </div>
-                    
-                    {/* ETA or Driver Mode Banner */}
-                    {isAccepted && (
-                      <div className="bg-emerald-50 rounded-2xl p-4 border border-emerald-100 flex items-center justify-between text-xs">
-                        <div className="text-emerald-700 font-bold uppercase tracking-wider">
-                          {isDriverView ? 'Passenger Name' : 'Driver Arrival ETA'}
-                        </div>
-                        <div className="font-black text-emerald-900 text-sm flex items-center gap-1.5">
-                          <Clock className="w-4 h-4 text-emerald-600" /> 
-                          {isDriverView ? booking.passengerName : '3 - 5 mins'}
-                        </div>
-                      </div>
-                    )}
                   </div>
 
-                  {/* Right Column: Info Card */}
+                  {/* Right Column: Driver/Passenger Details & Negotiation Queue */}
                   <div className="space-y-6">
                     
-                    {/* If this is DRIVER view */}
+                    {/* DRIVER VIEW */}
                     {isDriverView ? (
                       <div className="space-y-4">
                         <div className="flex items-center gap-4 bg-emerald-50 p-4 rounded-2xl border border-emerald-200">
@@ -347,7 +375,7 @@ export default function MyRides() {
                     ) : (
                       /* PASSENGER VIEW */
                       <>
-                        {/* Incoming Driver Counter Bids Negotiation Queue */}
+                        {/* Driver Counter Bids Queue */}
                         {booking.counterBids && booking.counterBids.length > 0 && !isAccepted && (
                           <div className="space-y-3">
                             <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
@@ -370,7 +398,7 @@ export default function MyRides() {
                           </div>
                         )}
 
-                        {/* Driver & Vehicle Card - ONLY SHOWN WHEN A DRIVER ACCEPTS */}
+                        {/* Driver Details Card when Accepted */}
                         {isAccepted ? (
                           <div className="space-y-4">
                             <div className="flex items-center gap-4 bg-emerald-50 p-4 rounded-2xl border border-emerald-200">

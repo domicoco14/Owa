@@ -42,11 +42,23 @@ CREATE TABLE IF NOT EXISTS public.ride_bids (
 
 ALTER TABLE public.ride_bids DROP CONSTRAINT IF EXISTS ride_bids_driver_id_fkey;
 
--- 3. Enable Row Level Security (RLS)
+-- 3. Create driver_locations table for live GPS tracking
+CREATE TABLE IF NOT EXISTS public.driver_locations (
+    driver_id UUID PRIMARY KEY,
+    lat DOUBLE PRECISION NOT NULL,
+    lng DOUBLE PRECISION NOT NULL,
+    heading DOUBLE PRECISION,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+ALTER TABLE public.driver_locations DROP CONSTRAINT IF EXISTS driver_locations_driver_id_fkey;
+
+-- 4. Enable Row Level Security (RLS)
 ALTER TABLE public.ride_requests ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.ride_bids ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.driver_locations ENABLE ROW LEVEL SECURITY;
 
--- 4. Create RLS Policies for real-time access
+-- 5. Create RLS Policies for real-time access
 DROP POLICY IF EXISTS "Allow read ride_requests" ON public.ride_requests;
 CREATE POLICY "Allow read ride_requests" ON public.ride_requests FOR SELECT USING (true);
 
@@ -62,7 +74,14 @@ CREATE POLICY "Allow read ride_bids" ON public.ride_bids FOR SELECT USING (true)
 DROP POLICY IF EXISTS "Allow insert ride_bids" ON public.ride_bids;
 CREATE POLICY "Allow insert ride_bids" ON public.ride_bids FOR INSERT WITH CHECK (true);
 
--- 5. Enable Supabase Realtime for ride_requests & ride_bids
+-- Driver Location RLS: Broad SELECT for live passenger tracking, ALL for driver upsert
+DROP POLICY IF EXISTS "Allow read driver_locations" ON public.driver_locations;
+CREATE POLICY "Allow read driver_locations" ON public.driver_locations FOR SELECT USING (true);
+
+DROP POLICY IF EXISTS "Allow write driver_locations" ON public.driver_locations;
+CREATE POLICY "Allow write driver_locations" ON public.driver_locations FOR ALL USING (true) WITH CHECK (true);
+
+-- 6. Enable Supabase Realtime for ride_requests, ride_bids, and driver_locations
 DO $$
 BEGIN
   IF NOT EXISTS (
@@ -77,5 +96,12 @@ BEGIN
     WHERE pubname = 'supabase_realtime' AND tablename = 'ride_bids'
   ) THEN
     ALTER PUBLICATION supabase_realtime ADD TABLE public.ride_bids;
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_publication_tables 
+    WHERE pubname = 'supabase_realtime' AND tablename = 'driver_locations'
+  ) THEN
+    ALTER PUBLICATION supabase_realtime ADD TABLE public.driver_locations;
   END IF;
 END $$;
