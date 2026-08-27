@@ -15,7 +15,8 @@ import {
   TrendingUp, 
   DollarSign, 
   RefreshCw,
-  AlertTriangle
+  AlertTriangle,
+  UserPlus
 } from 'lucide-react';
 import { apiFetch } from '../../lib/api';
 import { supabase } from '../../lib/supabase';
@@ -28,6 +29,18 @@ export default function AdminDashboard() {
   const [processingId, setProcessingId] = useState<string | null>(null);
   const [approvedSuccessMsg, setApprovedSuccessMsg] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
+
+  // Manual Add Modal State
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [manualForm, setManualForm] = useState({
+    fullName: '',
+    email: '',
+    phoneNumber: '07014098126',
+    vehicleMakeModel: 'Toyota Corolla',
+    plateNumber: 'LSD-482AA',
+    nin: '20485930291',
+    bvn: '22940294820',
+  });
 
   useEffect(() => {
     loadAdminData();
@@ -219,6 +232,60 @@ export default function AdminDashboard() {
     }
   };
 
+  const handleManualAddDriver = async () => {
+    if (!manualForm.fullName || !manualForm.email) {
+      alert('Please provide driver name and email.');
+      return;
+    }
+
+    const approvedRecord = {
+      id: 'm_drv_' + Date.now(),
+      fullName: manualForm.fullName,
+      email: manualForm.email,
+      phoneNumber: manualForm.phoneNumber,
+      vehicleMakeModel: manualForm.vehicleMakeModel,
+      plateNumber: manualForm.plateNumber.toUpperCase(),
+      verifiedAt: new Date().toISOString(),
+      status: 'VERIFIED',
+    };
+
+    // Insert into DB
+    try {
+      await supabase.from('driver_applications').insert([{
+        full_name: manualForm.fullName,
+        email: manualForm.email,
+        phone_number: manualForm.phoneNumber,
+        vehicle_make_model: manualForm.vehicleMakeModel,
+        plate_number: manualForm.plateNumber.toUpperCase(),
+        status: 'VERIFIED',
+      }]);
+    } catch (e) {
+      console.warn('Manual add DB insert notice:', e);
+    }
+
+    // Write to global approved list
+    if (typeof window !== 'undefined') {
+      const existing = JSON.parse(localStorage.getItem('owa_approved_drivers_list') || '[]');
+      const updated = [approvedRecord, ...existing.filter((d: any) => d.email !== manualForm.email)];
+      localStorage.setItem('owa_approved_drivers_list', JSON.stringify(updated));
+    }
+
+    setApprovedDrivers(prev => [approvedRecord, ...prev.filter(d => d.email !== manualForm.email)]);
+    setApprovedSuccessMsg(`Manually approved and activated driver: ${manualForm.fullName}`);
+    setShowAddModal(false);
+    setManualForm({
+      fullName: '',
+      email: '',
+      phoneNumber: '07014098126',
+      vehicleMakeModel: 'Toyota Corolla',
+      plateNumber: 'LSD-482AA',
+      nin: '20485930291',
+      bvn: '22940294820',
+    });
+
+    setTimeout(() => setApprovedSuccessMsg(''), 4000);
+  };
+
   const handleRejectDriver = async (driver: any) => {
     try {
       if (driver.id) {
@@ -270,13 +337,110 @@ export default function AdminDashboard() {
           </p>
         </div>
 
-        <button 
-          onClick={loadAdminData}
-          className="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs rounded-xl transition-colors flex items-center gap-2 self-start md:self-auto border border-slate-700"
-        >
-          <RefreshCw className="w-4 h-4" /> Refresh Admin Queue
-        </button>
+        <div className="flex flex-wrap items-center gap-3">
+          <button 
+            onClick={() => setShowAddModal(true)}
+            className="px-5 py-2.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs rounded-xl transition-all shadow-lg flex items-center gap-2"
+          >
+            <UserPlus className="w-4 h-4" /> Manually Verify / Add Driver
+          </button>
+
+          <button 
+            onClick={loadAdminData}
+            className="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs rounded-xl transition-colors flex items-center gap-2 border border-slate-700"
+          >
+            <RefreshCw className="w-4 h-4" /> Refresh Admin Queue
+          </button>
+        </div>
       </div>
+
+      {/* Manual Driver Verification Modal */}
+      {showAddModal && (
+        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-md z-50 flex items-center justify-center p-4">
+          <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 md:p-8 max-w-lg w-full space-y-6 shadow-2xl">
+            <div className="flex justify-between items-center border-b border-slate-800 pb-4">
+              <h3 className="text-xl font-black text-white flex items-center gap-2">
+                <UserPlus className="w-5 h-5 text-emerald-400" /> Manually Verify Driver Account
+              </h3>
+              <button onClick={() => setShowAddModal(false)} className="text-slate-400 hover:text-white">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="space-y-4 text-xs">
+              <div>
+                <label className="block text-slate-400 font-bold uppercase mb-1">Driver Full Name</label>
+                <input 
+                  type="text" 
+                  placeholder="e.g. Oluwaseun Boss" 
+                  value={manualForm.fullName}
+                  onChange={e => setManualForm({ ...manualForm, fullName: e.target.value })}
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-white font-bold outline-none focus:border-emerald-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-slate-400 font-bold uppercase mb-1">Driver Account Email</label>
+                <input 
+                  type="email" 
+                  placeholder="e.g. boss@gmail.com" 
+                  value={manualForm.email}
+                  onChange={e => setManualForm({ ...manualForm, email: e.target.value })}
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-white font-bold outline-none focus:border-emerald-500"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-slate-400 font-bold uppercase mb-1">Car Make & Model</label>
+                  <input 
+                    type="text" 
+                    placeholder="e.g. Toyota Camry" 
+                    value={manualForm.vehicleMakeModel}
+                    onChange={e => setManualForm({ ...manualForm, vehicleMakeModel: e.target.value })}
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-white font-bold outline-none focus:border-emerald-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-slate-400 font-bold uppercase mb-1">License Plate</label>
+                  <input 
+                    type="text" 
+                    placeholder="e.g. LSD-482AA" 
+                    value={manualForm.plateNumber}
+                    onChange={e => setManualForm({ ...manualForm, plateNumber: e.target.value })}
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-white font-bold outline-none focus:border-emerald-500 uppercase"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-slate-400 font-bold uppercase mb-1">Contact Phone</label>
+                <input 
+                  type="text" 
+                  value={manualForm.phoneNumber}
+                  onChange={e => setManualForm({ ...manualForm, phoneNumber: e.target.value })}
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-white font-bold outline-none focus:border-emerald-500"
+                />
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-3 pt-2">
+              <button 
+                onClick={() => setShowAddModal(false)}
+                className="px-5 py-3 text-slate-400 hover:text-white font-bold text-xs"
+              >
+                Cancel
+              </button>
+              <button 
+                onClick={handleManualAddDriver}
+                className="px-6 py-3 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs rounded-xl shadow-lg transition-all"
+              >
+                Approve & Activate Driver Instantly
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Stats Summary Bar */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
