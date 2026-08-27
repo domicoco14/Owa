@@ -15,7 +15,7 @@ CREATE TABLE IF NOT EXISTS public.ride_requests (
     dropoff_lat DOUBLE PRECISION,
     dropoff_lng DOUBLE PRECISION,
     offered_fare NUMERIC NOT NULL,
-    status TEXT NOT NULL DEFAULT 'SEARCHING', -- 'SEARCHING', 'ACCEPTED', 'CANCELLED', 'COMPLETED'
+    status TEXT NOT NULL DEFAULT 'SEARCHING', -- 'SEARCHING', 'ACCEPTED', 'IN_PROGRESS', 'CANCELLED', 'COMPLETED'
     accepted_driver_id UUID,
     accepted_driver_name TEXT,
     accepted_driver_phone TEXT,
@@ -53,12 +53,37 @@ CREATE TABLE IF NOT EXISTS public.driver_locations (
 
 ALTER TABLE public.driver_locations DROP CONSTRAINT IF EXISTS driver_locations_driver_id_fkey;
 
--- 4. Enable Row Level Security (RLS)
+-- 4. Create driver_applications table for admin queue verification
+CREATE TABLE IF NOT EXISTS public.driver_applications (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID,
+    full_name TEXT NOT NULL,
+    email TEXT NOT NULL,
+    phone_number TEXT,
+    nin TEXT,
+    bvn TEXT,
+    license_number TEXT,
+    vehicle_make_model TEXT,
+    vehicle_year TEXT,
+    vehicle_color TEXT,
+    plate_number TEXT,
+    bank_name TEXT,
+    account_number TEXT,
+    account_name TEXT,
+    status TEXT NOT NULL DEFAULT 'PENDING', -- 'PENDING', 'VERIFIED', 'REJECTED'
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+ALTER TABLE public.driver_applications DROP CONSTRAINT IF EXISTS driver_applications_user_id_fkey;
+
+-- 5. Enable Row Level Security (RLS)
 ALTER TABLE public.ride_requests ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.ride_bids ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.driver_locations ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.driver_applications ENABLE ROW LEVEL SECURITY;
 
--- 5. Create RLS Policies for real-time access
+-- 6. Create RLS Policies for real-time access
 DROP POLICY IF EXISTS "Allow read ride_requests" ON public.ride_requests;
 CREATE POLICY "Allow read ride_requests" ON public.ride_requests FOR SELECT USING (true);
 
@@ -81,7 +106,17 @@ CREATE POLICY "Allow read driver_locations" ON public.driver_locations FOR SELEC
 DROP POLICY IF EXISTS "Allow write driver_locations" ON public.driver_locations;
 CREATE POLICY "Allow write driver_locations" ON public.driver_locations FOR ALL USING (true) WITH CHECK (true);
 
--- 6. Enable Supabase Realtime for ride_requests, ride_bids, and driver_locations
+-- Driver Applications RLS: Broad SELECT, INSERT, UPDATE for Admin verification
+DROP POLICY IF EXISTS "Allow read driver_applications" ON public.driver_applications;
+CREATE POLICY "Allow read driver_applications" ON public.driver_applications FOR SELECT USING (true);
+
+DROP POLICY IF EXISTS "Allow insert driver_applications" ON public.driver_applications;
+CREATE POLICY "Allow insert driver_applications" ON public.driver_applications FOR INSERT WITH CHECK (true);
+
+DROP POLICY IF EXISTS "Allow update driver_applications" ON public.driver_applications;
+CREATE POLICY "Allow update driver_applications" ON public.driver_applications FOR UPDATE USING (true);
+
+-- 7. Enable Supabase Realtime for ride_requests, ride_bids, driver_locations, and driver_applications
 DO $$
 BEGIN
   IF NOT EXISTS (
@@ -103,5 +138,12 @@ BEGIN
     WHERE pubname = 'supabase_realtime' AND tablename = 'driver_locations'
   ) THEN
     ALTER PUBLICATION supabase_realtime ADD TABLE public.driver_locations;
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_publication_tables 
+    WHERE pubname = 'supabase_realtime' AND tablename = 'driver_applications'
+  ) THEN
+    ALTER PUBLICATION supabase_realtime ADD TABLE public.driver_applications;
   END IF;
 END $$;

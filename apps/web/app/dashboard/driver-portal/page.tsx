@@ -15,7 +15,7 @@ export default function DriverPortal() {
     licenseNumber: '',
     vehicleMakeModel: '',
     vehicleYear: '2019',
-    vehicleColor: '',
+    vehicleColor: 'Silver',
     plateNumber: '',
     bankName: 'GTBank',
     accountNumber: '',
@@ -35,7 +35,33 @@ export default function DriverPortal() {
         
         if (session?.user) {
           const meta = session.user.user_metadata || {};
-          const status = meta.driverVerificationStatus || localCache.driverVerificationStatus || (session.user.email === 'owa.ryde@gmail.com' ? 'VERIFIED' : 'NONE');
+          
+          // Check if approved in admin list
+          const approvedList: any[] = typeof window !== 'undefined' ? JSON.parse(localStorage.getItem('owa_approved_drivers_list') || '[]') : [];
+          const isApprovedInAdminList = approvedList.some((d: any) => (d.email && d.email === session.user.email) || (d.id && d.id === session.user.id));
+
+          if (isApprovedInAdminList || meta.isDriverVerified === true || meta.driverVerificationStatus === 'VERIFIED' || session.user.email === 'owa.ryde@gmail.com') {
+            setVerificationStatus('VERIFIED');
+            return;
+          }
+
+          // Check DB for pending application
+          const { data: dbApp } = await supabase
+            .from('driver_applications')
+            .select('*')
+            .or(`user_id.eq.${session.user.id},email.eq.${session.user.email}`)
+            .order('created_at', { ascending: false })
+            .limit(1);
+
+          if (dbApp && dbApp.length > 0) {
+            const dbStatus = dbApp[0].status;
+            if (dbStatus === 'VERIFIED') setVerificationStatus('VERIFIED');
+            else if (dbStatus === 'PENDING') setVerificationStatus('PENDING');
+            else setVerificationStatus('NONE');
+            return;
+          }
+
+          const status = meta.driverVerificationStatus || localCache.driverVerificationStatus || 'NONE';
           setVerificationStatus(status);
         } else if (localCache.driverVerificationStatus) {
           setVerificationStatus(localCache.driverVerificationStatus);
@@ -55,30 +81,77 @@ export default function DriverPortal() {
     setErrorMsg('');
 
     try {
-      // Save verification application directly to Supabase Cloud Metadata & Local Storage
-      const driverData = {
-        driverVerificationStatus: 'PENDING',
-        driverDetails: {
-          ...formData,
-          submittedAt: new Date().toISOString(),
-        }
+      const { data: { session } } = await supabase.auth.getSession();
+      const { data: { user } } = await supabase.auth.getUser();
+      const userId = user?.id || session?.user?.id || null;
+      const userEmail = user?.email || session?.user?.email || '';
+      const meta = user?.user_metadata || session?.user?.user_metadata || {};
+      const fullName = meta.full_name || meta.fullName || userEmail.split('@')[0] || 'Ówà Driver Applicant';
+      const phoneNumber = meta.phone || meta.phoneNumber || '07014098126';
+
+      // 1. Insert application record directly into Supabase Postgres table 'driver_applications'
+      const applicationRecord = {
+        user_id: userId,
+        full_name: fullName,
+        email: userEmail,
+        phone_number: phoneNumber,
+        nin: formData.nin,
+        bvn: formData.bvn,
+        license_number: formData.licenseNumber,
+        vehicle_make_model: formData.vehicleMakeModel,
+        vehicle_year: formData.vehicleYear,
+        vehicle_color: formData.vehicleColor || 'Silver',
+        plate_number: formData.plateNumber.toUpperCase(),
+        bank_name: formData.bankName,
+        account_number: formData.accountNumber,
+        account_name: formData.accountName,
+        status: 'PENDING',
+        updated_at: new Date().toISOString(),
       };
 
+      const { error: dbErr } = await supabase
+        .from('driver_applications')
+        .insert([applicationRecord]);
+
+      if (dbErr) {
+        console.warn('driver_applications insert notice:', dbErr.message);
+      }
+
+      // 2. Save to local storage queue & profile cache for multi-device & offline persistence
       if (typeof window !== 'undefined') {
+        const pendingList = JSON.parse(localStorage.getItem('owa_pending_driver_applications') || '[]');
+        const updatedList = [
+          {
+            id: userId || 'app_' + Date.now(),
+            userId,
+            fullName,
+            email: userEmail,
+            phoneNumber,
+            ...formData,
+            submittedAt: new Date().toISOString(),
+          },
+          ...pendingList.filter((a: any) => a.email !== userEmail && a.userId !== userId)
+        ];
+        localStorage.setItem('owa_pending_driver_applications', JSON.stringify(updatedList));
+
         const currentCache = JSON.parse(localStorage.getItem('owa_user_profile') || '{}');
-        localStorage.setItem('owa_user_profile', JSON.stringify({ ...currentCache, ...driverData }));
+        localStorage.setItem('owa_user_profile', JSON.stringify({ 
+          ...currentCache, 
+          driverVerificationStatus: 'PENDING', 
+          driverDetails: formData 
+        }));
       }
 
-      await supabase.auth.updateUser({ data: driverData });
-
-      try {
-        await apiFetch('/users/upgrade-to-driver', {
-          method: 'POST',
-          body: JSON.stringify(formData)
-        });
-      } catch (err) {
-        console.warn('Backend upgrade notification notice:', err);
-      }
+      // 3. Update Supabase Auth User Metadata
+      await supabase.auth.updateUser({ 
+        data: { 
+          driverVerificationStatus: 'PENDING',
+          driverDetails: {
+            ...formData,
+            submittedAt: new Date().toISOString(),
+          }
+        } 
+      });
 
       setVerificationStatus('PENDING');
 

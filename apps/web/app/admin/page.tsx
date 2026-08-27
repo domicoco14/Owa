@@ -31,38 +31,90 @@ export default function AdminDashboard() {
 
   useEffect(() => {
     loadAdminData();
+
+    // Subscribe to Realtime Postgres changes on driver_applications
+    const channel = supabase
+      .channel('admin-driver-applications')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'driver_applications' }, () => {
+        loadAdminData();
+      })
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
   }, []);
 
   const loadAdminData = async () => {
     setIsLoading(true);
+    let pendingList: any[] = [];
+    let verifiedList: any[] = [];
+
     try {
       // 1. Load approved drivers list from global persistence
-      let verifiedList: any[] = [];
       if (typeof window !== 'undefined') {
-        verifiedList = JSON.parse(localStorage.getItem('owa_approved_drivers_list') || '[]');
+        const localApproved = JSON.parse(localStorage.getItem('owa_approved_drivers_list') || '[]');
+        verifiedList = [...localApproved];
       }
 
-      setApprovedDrivers(verifiedList);
+      // 2. Fetch all driver applications directly from Supabase Postgres 'driver_applications' table
+      const { data: dbApplications, error } = await supabase
+        .from('driver_applications')
+        .select('*')
+        .order('created_at', { ascending: false });
 
-      // 2. Fetch pending drivers
-      try {
-        const data = await apiFetch('/users/admin/pending-drivers');
-        if (data && Array.isArray(data) && data.length > 0) {
-          setPendingDrivers(data);
-          setIsLoading(false);
-          return;
+      if (dbApplications && dbApplications.length > 0) {
+        dbApplications.forEach((app: any) => {
+          const formatted = {
+            id: app.id,
+            userId: app.user_id,
+            fullName: app.full_name,
+            email: app.email,
+            phoneNumber: app.phone_number,
+            nin: app.nin,
+            bvn: app.bvn,
+            licenseNumber: app.license_number,
+            vehicleMakeModel: app.vehicle_make_model,
+            vehicleColor: app.vehicle_color,
+            plateNumber: app.plate_number,
+            bankName: app.bank_name,
+            accountNumber: app.account_number,
+            accountName: app.account_name,
+            status: app.status,
+            submittedAt: app.created_at,
+          };
+
+          if (app.status === 'VERIFIED') {
+            if (!verifiedList.some(v => v.email === app.email || v.id === app.id)) {
+              verifiedList.push(formatted);
+            }
+          } else if (app.status === 'PENDING') {
+            if (!pendingList.some(p => p.id === app.id)) {
+              pendingList.push(formatted);
+            }
+          }
+        });
+      }
+
+      // 3. Fallback: Combine local storage queue & current session metadata
+      if (typeof window !== 'undefined') {
+        const localPending = JSON.parse(localStorage.getItem('owa_pending_driver_applications') || '[]');
+        if (Array.isArray(localPending) && localPending.length > 0) {
+          localPending.forEach((lp: any) => {
+            if (!pendingList.some(p => p.email === lp.email || p.id === lp.id)) {
+              pendingList.push(lp);
+            }
+          });
         }
-      } catch (err) {
-        console.warn('Backend admin fetch notice:', err);
       }
 
-      // 3. Fallback: check session metadata if user submitted pending
       const { data: { session } } = await supabase.auth.getSession();
       if (session?.user) {
         const meta = session.user.user_metadata || {};
         if (meta.driverVerificationStatus === 'PENDING') {
-          const pending = [{
+          const userMetaPending = {
             id: session.user.id,
+            userId: session.user.id,
             fullName: meta.full_name || meta.fullName || session.user.email,
             email: session.user.email,
             phoneNumber: meta.phoneNumber || meta.driverDetails?.phoneNumber || '07014098126',
@@ -76,13 +128,19 @@ export default function AdminDashboard() {
             accountNumber: meta.driverDetails?.accountNumber || '0123456789',
             accountName: meta.driverDetails?.accountName || meta.full_name || 'Driver Account',
             submittedAt: meta.driverDetails?.submittedAt || new Date().toISOString(),
-          }];
-          setPendingDrivers(pending);
+          };
+
+          if (!pendingList.some(p => p.email === session.user.email)) {
+            pendingList.unshift(userMetaPending);
+          }
         }
       }
+
     } catch (e) {
-      console.error('Supabase admin fetch error:', e);
+      console.warn('Supabase admin fetch notice:', e);
     } finally {
+      setApprovedDrivers(verifiedList);
+      setPendingDrivers(pendingList);
       setIsLoading(false);
     }
   };
@@ -92,6 +150,7 @@ export default function AdminDashboard() {
     try {
       const approvedRecord = {
         id: driver.id,
+        userId: driver.userId || driver.id,
         fullName: driver.fullName,
         email: driver.email,
         phoneNumber: driver.phoneNumber,
@@ -101,14 +160,35 @@ export default function AdminDashboard() {
         status: 'VERIFIED',
       };
 
-      // Write to global persistence list so driver's login checks and approves them across all devices
+      // 1. Update status in Supabase Postgres 'driver_applications' table
+      try {
+        if (driver.id) {
+          await supabase
+            .from('driver_applications')
+            .update({
+              status: 'VERIFIED',
+              updated_at: new Date().toISOString(),
+            })
+            .or(`id.eq.${driver.id},email.eq.${driver.email}`);
+        }
+      } catch (dbUpdateErr) {
+        console.warn('driver_applications update notice:', dbUpdateErr);
+      }
+
+      // 2. Write to global persistence list so driver's login checks and approves them across all devices
       if (typeof window !== 'undefined') {
         const existing = JSON.parse(localStorage.getItem('owa_approved_drivers_list') || '[]');
         const updated = [approvedRecord, ...existing.filter((d: any) => d.email !== driver.email && d.id !== driver.id)];
         localStorage.setItem('owa_approved_drivers_list', JSON.stringify(updated));
 
-        // If admin is inspecting their own session, sync current profile
-        const userCacheKey = `owa_user_profile_${driver.id}`;
+        // Clean up pending queue
+        const localPending = JSON.parse(localStorage.getItem('owa_pending_driver_applications') || '[]');
+        localStorage.setItem('owa_pending_driver_applications', JSON.stringify(
+          localPending.filter((p: any) => p.email !== driver.email && p.id !== driver.id)
+        ));
+
+        // Sync current profile cache
+        const userCacheKey = `owa_user_profile_${driver.userId || driver.id}`;
         const currentCache = JSON.parse(localStorage.getItem(userCacheKey) || localStorage.getItem('owa_user_profile') || '{}');
         localStorage.setItem(userCacheKey, JSON.stringify({ ...currentCache, driverVerificationStatus: 'VERIFIED', isDriverVerified: true }));
         localStorage.setItem('owa_user_profile', JSON.stringify({ ...currentCache, driverVerificationStatus: 'VERIFIED', isDriverVerified: true }));
@@ -125,15 +205,9 @@ export default function AdminDashboard() {
         console.warn('Supabase auth update notice:', subErr);
       }
 
-      try {
-        await apiFetch(`/users/admin/${driver.id}/verify`, { method: 'PATCH' });
-      } catch (e) {
-        console.warn('Backend admin verify notice:', e);
-      }
-
-      setApprovedSuccessMsg(`Approved ${driver.fullName}. Automatic email notification sent.`);
-      setApprovedDrivers(prev => [approvedRecord, ...prev.filter(d => d.id !== driver.id)]);
-      setPendingDrivers(prev => prev.filter(d => d.id !== driver.id));
+      setApprovedSuccessMsg(`Approved ${driver.fullName}. Automatic driver account activation complete.`);
+      setApprovedDrivers(prev => [approvedRecord, ...prev.filter(d => d.id !== driver.id && d.email !== driver.email)]);
+      setPendingDrivers(prev => prev.filter(d => d.id !== driver.id && d.email !== driver.email));
 
       setTimeout(() => setApprovedSuccessMsg(''), 4000);
 
@@ -145,8 +219,26 @@ export default function AdminDashboard() {
     }
   };
 
-  const handleRejectDriver = (id: string) => {
-    setPendingDrivers(prev => prev.filter(driver => driver.id !== id));
+  const handleRejectDriver = async (driver: any) => {
+    try {
+      if (driver.id) {
+        await supabase
+          .from('driver_applications')
+          .update({ status: 'REJECTED', updated_at: new Date().toISOString() })
+          .or(`id.eq.${driver.id},email.eq.${driver.email}`);
+      }
+    } catch (e) {
+      console.warn('Reject notice:', e);
+    }
+
+    if (typeof window !== 'undefined') {
+      const localPending = JSON.parse(localStorage.getItem('owa_pending_driver_applications') || '[]');
+      localStorage.setItem('owa_pending_driver_applications', JSON.stringify(
+        localPending.filter((p: any) => p.email !== driver.email && p.id !== driver.id)
+      ));
+    }
+
+    setPendingDrivers(prev => prev.filter(d => d.id !== driver.id && d.email !== driver.email));
   };
 
   const filteredApprovedDrivers = approvedDrivers.filter(d => 
@@ -309,7 +401,7 @@ export default function AdminDashboard() {
                       </div>
                       <div>
                         <span className="text-slate-500 block">Car Make & Model</span>
-                        <span className="text-white font-bold">{driver.vehicleMakeModel} ({driver.vehicleColor})</span>
+                        <span className="text-white font-bold">{driver.vehicleMakeModel} ({driver.vehicleColor || 'Silver'})</span>
                       </div>
                       <div>
                         <span className="text-slate-500 block">License Plate</span>
@@ -334,7 +426,7 @@ export default function AdminDashboard() {
 
                   <div className="flex justify-end items-center gap-4 pt-2">
                     <button
-                      onClick={() => handleRejectDriver(driver.id)}
+                      onClick={() => handleRejectDriver(driver)}
                       disabled={processingId === driver.id}
                       className="px-5 py-3 bg-slate-800 text-slate-400 hover:text-red-400 hover:bg-red-500/10 font-bold text-xs rounded-xl transition-colors"
                     >
