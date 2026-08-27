@@ -42,21 +42,21 @@ export default function MyRides() {
       let dbRequests: any[] = [];
 
       if (activeMode === 'DRIVER') {
-        // DRIVER MODE: Query ONLY accepted rides where this user is the driver
+        // DRIVER MODE: Query accepted AND in-progress rides where this user is the driver
         const { data } = await supabase
           .from('ride_requests')
           .select('*')
           .eq('accepted_driver_id', realUserId)
-          .eq('status', 'ACCEPTED')
+          .in('status', ['ACCEPTED', 'IN_PROGRESS'])
           .order('created_at', { ascending: false });
         dbRequests = data || [];
       } else {
-        // PASSENGER MODE: Query ONLY rides requested by this passenger
+        // PASSENGER MODE: Query searching, accepted, and in-progress rides requested by this passenger
         const { data } = await supabase
           .from('ride_requests')
           .select('*')
           .eq('passenger_id', realUserId)
-          .in('status', ['SEARCHING', 'ACCEPTED'])
+          .in('status', ['SEARCHING', 'ACCEPTED', 'IN_PROGRESS'])
           .order('created_at', { ascending: false });
         dbRequests = data || [];
       }
@@ -70,7 +70,7 @@ export default function MyRides() {
           .in('ride_request_id', requestIds);
 
         dbRequests.forEach((r: any) => {
-          const isAccepted = r.status === 'ACCEPTED';
+          const isAcceptedOrInProgress = r.status === 'ACCEPTED' || r.status === 'IN_PROGRESS';
           const isDriverView = activeMode === 'DRIVER';
           const bidsForRide = (dbBids || []).filter(b => b.ride_request_id === r.id);
 
@@ -97,11 +97,11 @@ export default function MyRides() {
             driverPhone: r.accepted_driver_phone,
             driverVehicle: r.accepted_driver_vehicle,
             driverPlate: r.accepted_driver_plate,
-            vehicle: isAccepted ? {
+            vehicle: isAcceptedOrInProgress ? {
               make: r.accepted_driver_vehicle || null,
               plateNumber: r.accepted_driver_plate || null,
             } : null,
-            trip: isAccepted ? {
+            trip: isAcceptedOrInProgress ? {
               driver: {
                 fullName: r.accepted_driver_name || 'Driver',
                 phoneNumber: r.accepted_driver_phone || '',
@@ -247,7 +247,7 @@ export default function MyRides() {
           </h2>
           <p className="text-slate-500 max-w-sm mx-auto mb-6">
             {currentMode === 'DRIVER' 
-              ? 'You do not have any accepted trips right now. Head to the Command Center to accept new passenger requests!' 
+              ? 'You do not have any active trips right now. Head to the Command Center to accept new passenger requests!' 
               : 'You don\'t have any ongoing trips right now. Ready for your next journey?'}
           </p>
           <Link 
@@ -261,6 +261,8 @@ export default function MyRides() {
         <div className="space-y-6">
           {activeRides.map((booking: any) => {
             const isAccepted = booking.status === 'ACCEPTED';
+            const isInProgress = booking.status === 'IN_PROGRESS';
+            const isAcceptedOrInProgress = isAccepted || isInProgress;
             const isDriverView = booking.isDriverView;
             const realDriverName = booking.driverName || 'Verified Driver';
 
@@ -273,44 +275,54 @@ export default function MyRides() {
               >
                 {/* Status Header */}
                 <div className={`px-6 py-4 flex items-center justify-between text-white ${
-                  isAccepted ? 'bg-gradient-to-r from-emerald-600 to-teal-600' : 'bg-gradient-to-r from-blue-600 to-indigo-600'
+                  isInProgress 
+                    ? 'bg-gradient-to-r from-emerald-600 to-teal-600' 
+                    : (isAccepted ? 'bg-gradient-to-r from-blue-600 to-indigo-600' : 'bg-gradient-to-r from-slate-700 to-slate-900')
                 }`}>
                   <div className="flex items-center gap-2 font-extrabold text-sm">
                     <Navigation className="w-4 h-4 animate-pulse" />
                     {isDriverView 
-                      ? 'Driver Mode — Active Accepted Ride' 
-                      : (isAccepted ? 'Driver Accepted & On The Way' : 'Searching for Nearby Drivers...')}
+                      ? (isInProgress ? 'Driver Mode — Trip In-Progress to Destination' : 'Driver Mode — En Route to Pickup') 
+                      : (isInProgress ? 'Trip In-Progress to Destination' : (isAccepted ? 'Driver Accepted & On The Way' : 'Searching for Nearby Drivers...'))}
                   </div>
                   <div className="bg-white/20 px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider backdrop-blur-sm">
                     ₦{(booking.fareAmount || 5000).toLocaleString()}
                   </div>
                 </div>
 
-                {/* --- LIVE NAVIGATION & MAP DISPLAY SECTION --- */}
-                {isAccepted && (
+                {/* --- LIVE TWO-PHASE NAVIGATION & MAP DISPLAY SECTION --- */}
+                {isAcceptedOrInProgress && (
                   <div className="px-6 md:px-8">
                     {isDriverView ? (
-                      /* DRIVER NAVIGATION MAP: Broadcasts GPS & Draws Route to Pickup */
+                      /* DRIVER TWO-PHASE NAVIGATION MAP */
                       <DriverNavigationMap
                         driverId={userId || booking.acceptedDriverId}
                         rideId={booking.id}
+                        status={booking.status}
                         passengerName={booking.passengerName}
                         passengerPhone={booking.driverPhone}
                         pickupAddress={booking.pickupLocation}
                         dropoffAddress={booking.dropoffLocation}
                         pickupLat={booking.pickupLat}
                         pickupLng={booking.pickupLng}
+                        dropoffLat={booking.dropoffLat}
+                        dropoffLng={booking.dropoffLng}
+                        onStartTrip={fetchRides}
                         onRideComplete={fetchRides}
                       />
                     ) : (
-                      /* PASSENGER TRACKING MAP: Listens via Realtime to Driver GPS & Displays Live ETA */
+                      /* PASSENGER TWO-PHASE REALTIME TRACKING MAP */
                       booking.acceptedDriverId && (
                         <PassengerTrackingMap
                           driverId={booking.acceptedDriverId}
                           driverName={realDriverName}
+                          status={booking.status}
                           pickupAddress={booking.pickupLocation}
+                          dropoffAddress={booking.dropoffLocation}
                           pickupLat={booking.pickupLat}
                           pickupLng={booking.pickupLng}
+                          dropoffLat={booking.dropoffLat}
+                          dropoffLng={booking.dropoffLng}
                         />
                       )
                     )}
@@ -357,7 +369,7 @@ export default function MyRides() {
                           <div className="flex-1">
                             <h3 className="font-bold text-slate-900 text-base">{booking.passengerName}</h3>
                             <div className="flex items-center gap-1 text-xs font-semibold text-emerald-700 mt-0.5">
-                              <User className="w-3.5 h-3.5 text-emerald-600" /> Passenger (Trip Accepted)
+                              <User className="w-3.5 h-3.5 text-emerald-600" /> Passenger ({isInProgress ? 'Trip In-Progress' : 'Trip Accepted'})
                             </div>
                           </div>
                         </div>
@@ -376,7 +388,7 @@ export default function MyRides() {
                       /* PASSENGER VIEW */
                       <>
                         {/* Driver Counter Bids Queue */}
-                        {booking.counterBids && booking.counterBids.length > 0 && !isAccepted && (
+                        {booking.counterBids && booking.counterBids.length > 0 && !isAcceptedOrInProgress && (
                           <div className="space-y-3">
                             <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
                               <AlertCircle className="w-4 h-4 text-blue-600" /> Incoming Driver Counter Offers
@@ -398,8 +410,8 @@ export default function MyRides() {
                           </div>
                         )}
 
-                        {/* Driver Details Card when Accepted */}
-                        {isAccepted ? (
+                        {/* Driver Details Card when Accepted or In-Progress */}
+                        {isAcceptedOrInProgress ? (
                           <div className="space-y-4">
                             <div className="flex items-center gap-4 bg-emerald-50 p-4 rounded-2xl border border-emerald-200">
                               {booking.driverAvatar ? (
