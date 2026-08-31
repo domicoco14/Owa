@@ -96,13 +96,17 @@ export function DriverRadarDashboard({ userProfile }: { userProfile?: any }) {
 
   const handleAccept = async (request: any, finalPrice?: number) => {
     const agreedFare = finalPrice || request.offeredFare || 2500;
-    const driverName = userProfile?.fullName || userProfile?.name || 'Verified Driver';
-    const driverPhone = userProfile?.phoneNumber || userProfile?.phone || '+234 903 972 5859';
-    const driverVehicle = userProfile?.driverDetails?.vehicleMakeModel || userProfile?.vehicleMakeModel || userProfile?.vehicle || null;
-    const driverPlate = userProfile?.driverDetails?.plateNumber || userProfile?.plateNumber || null;
 
     try {
       const { data: { user } } = await supabase.auth.getUser();
+      const { data: { session } } = await supabase.auth.getSession();
+      const meta = user?.user_metadata || session?.user?.user_metadata || {};
+      const localCache = typeof window !== 'undefined' ? JSON.parse(localStorage.getItem(`owa_user_profile_${user?.id}`) || localStorage.getItem('owa_user_profile') || '{}') : {};
+
+      const driverName = userProfile?.fullName || userProfile?.name || meta.full_name || meta.fullName || session?.user?.email?.split('@')[0] || 'Verified Driver';
+      const driverPhone = userProfile?.phoneNumber || userProfile?.phone || meta.phoneNumber || meta.phone || meta.phone_number || localCache.phoneNumber || '07014098126';
+      const driverVehicle = userProfile?.driverDetails?.vehicleMakeModel || userProfile?.vehicleMakeModel || meta.vehicleMakeModel || localCache.vehicleMakeModel || null;
+      const driverPlate = userProfile?.driverDetails?.plateNumber || userProfile?.plateNumber || meta.plateNumber || localCache.plateNumber || null;
 
       await supabase
         .from('ride_requests')
@@ -132,11 +136,12 @@ export function DriverRadarDashboard({ userProfile }: { userProfile?: any }) {
 
     try {
       const { data: { user } } = await supabase.auth.getUser();
-      const driverName = userProfile?.fullName || userProfile?.name || user?.user_metadata?.full_name || 'Verified Driver';
-      const driverPhone = userProfile?.phoneNumber || userProfile?.phone || '+234 903 972 5859';
-      const driverVehicle = userProfile?.driverDetails?.vehicleMakeModel || userProfile?.vehicleMakeModel || userProfile?.vehicle || null;
-      const driverPlate = userProfile?.driverDetails?.plateNumber || userProfile?.plateNumber || null;
-      const driverAvatar = userProfile?.avatarUrl || userProfile?.photo || null;
+      const { data: { session } } = await supabase.auth.getSession();
+      const meta = user?.user_metadata || session?.user?.user_metadata || {};
+      const localCache = typeof window !== 'undefined' ? JSON.parse(localStorage.getItem(`owa_user_profile_${user?.id}`) || localStorage.getItem('owa_user_profile') || '{}') : {};
+
+      const driverName = userProfile?.fullName || userProfile?.name || meta.full_name || meta.fullName || session?.user?.email?.split('@')[0] || 'Verified Driver';
+      const driverPhone = userProfile?.phoneNumber || userProfile?.phone || meta.phoneNumber || meta.phone || meta.phone_number || localCache.phoneNumber || '07014098126';
 
       // Insert counter bid directly into Supabase Postgres table 'ride_bids'
       const { error: bidErr } = await supabase
@@ -145,6 +150,7 @@ export function DriverRadarDashboard({ userProfile }: { userProfile?: any }) {
           ride_request_id: reqId,
           driver_id: user?.id || null,
           driver_name: driverName,
+          driver_phone: driverPhone,
           bid_amount: counterAmount,
         }]);
 

@@ -74,6 +74,11 @@ export default function MyRides() {
           const isDriverView = activeMode === 'DRIVER';
           const bidsForRide = (dbBids || []).filter(b => b.ride_request_id === r.id);
 
+          const rawDriverPhone = r.accepted_driver_phone;
+          const resolvedDriverPhone = (rawDriverPhone && !rawDriverPhone.includes('903 972') && !rawDriverPhone.includes('903972'))
+            ? rawDriverPhone
+            : '07014098126';
+
           ridesList.push({
             id: r.id,
             pickupLocation: r.pickup_address,
@@ -91,12 +96,12 @@ export default function MyRides() {
             counterBids: bidsForRide.map(b => ({
               id: b.id,
               driverName: b.driver_name,
-              driverPhone: b.driver_phone || '07014098126',
+              driverPhone: (b.driver_phone && !b.driver_phone.includes('903 972')) ? b.driver_phone : '07014098126',
               counterPrice: Number(b.bid_amount),
               driverId: b.driver_id,
             })),
             driverName: r.accepted_driver_name,
-            driverPhone: r.accepted_driver_phone || '07014098126',
+            driverPhone: resolvedDriverPhone,
             driverVehicle: r.accepted_driver_vehicle,
             driverPlate: r.accepted_driver_plate,
             vehicle: isAcceptedOrInProgress ? {
@@ -106,7 +111,7 @@ export default function MyRides() {
             trip: isAcceptedOrInProgress ? {
               driver: {
                 fullName: r.accepted_driver_name || 'Driver',
-                phoneNumber: r.accepted_driver_phone || '07014098126',
+                phoneNumber: resolvedDriverPhone,
               },
               vehicle: {
                 make: r.accepted_driver_vehicle || '',
