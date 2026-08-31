@@ -289,9 +289,16 @@ export default function BookRide() {
         session?.user?.email?.split('@')[0] || 
         'Passenger';
 
+      const passengerPhone = user?.user_metadata?.phone || 
+        user?.user_metadata?.phoneNumber || 
+        session?.user?.user_metadata?.phone || 
+        session?.user?.user_metadata?.phoneNumber || 
+        '07014098126';
+
       const payload: any = {
         passenger_id: realUserId,
         passenger_name: passengerName,
+        passenger_phone: passengerPhone,
         pickup_address: pAddress,
         dropoff_address: dAddress,
         pickup_lat: pLat,

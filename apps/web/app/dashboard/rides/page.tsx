@@ -86,15 +86,17 @@ export default function MyRides() {
             status: r.status || 'SEARCHING',
             isDriverView,
             passengerName: r.passenger_name || 'Passenger',
+            passengerPhone: r.passenger_phone || '07014098126',
             acceptedDriverId: r.accepted_driver_id,
             counterBids: bidsForRide.map(b => ({
               id: b.id,
               driverName: b.driver_name,
+              driverPhone: b.driver_phone || '07014098126',
               counterPrice: Number(b.bid_amount),
               driverId: b.driver_id,
             })),
             driverName: r.accepted_driver_name,
-            driverPhone: r.accepted_driver_phone,
+            driverPhone: r.accepted_driver_phone || '07014098126',
             driverVehicle: r.accepted_driver_vehicle,
             driverPlate: r.accepted_driver_plate,
             vehicle: isAcceptedOrInProgress ? {
@@ -104,7 +106,7 @@ export default function MyRides() {
             trip: isAcceptedOrInProgress ? {
               driver: {
                 fullName: r.accepted_driver_name || 'Driver',
-                phoneNumber: r.accepted_driver_phone || '',
+                phoneNumber: r.accepted_driver_phone || '07014098126',
               },
               vehicle: {
                 make: r.accepted_driver_vehicle || '',
@@ -130,7 +132,8 @@ export default function MyRides() {
             fareAmount: r.offered_fare || r.offeredFare || 2500,
             status: r.status || 'SEARCHING',
             isDriverView: false,
-            passengerName: 'Passenger',
+            passengerName: r.passenger_name || 'Passenger',
+            passengerPhone: r.passenger_phone || '07014098126',
             counterBids: [],
             trip: null,
           });
@@ -188,7 +191,7 @@ export default function MyRides() {
           status: 'ACCEPTED',
           accepted_driver_id: bid.driverId,
           accepted_driver_name: bid.driverName,
-          accepted_driver_phone: bid.driverPhone || '+234 903 972 5859',
+          accepted_driver_phone: bid.driverPhone || '07014098126',
           accepted_driver_vehicle: bid.driverVehicle || null,
           accepted_driver_plate: bid.driverPlate || null,
           accepted_fare: bid.counterPrice,
@@ -265,6 +268,8 @@ export default function MyRides() {
             const isAcceptedOrInProgress = isAccepted || isInProgress;
             const isDriverView = booking.isDriverView;
             const realDriverName = booking.driverName || 'Verified Driver';
+            const realDriverPhone = booking.driverPhone || '07014098126';
+            const realPassengerPhone = booking.passengerPhone || '07014098126';
 
             return (
               <motion.div 
@@ -300,7 +305,7 @@ export default function MyRides() {
                         rideId={booking.id}
                         status={booking.status}
                         passengerName={booking.passengerName}
-                        passengerPhone={booking.driverPhone}
+                        passengerPhone={realPassengerPhone}
                         pickupAddress={booking.pickupLocation}
                         dropoffAddress={booking.dropoffLocation}
                         pickupLat={booking.pickupLat}
@@ -316,6 +321,7 @@ export default function MyRides() {
                         <PassengerTrackingMap
                           driverId={booking.acceptedDriverId}
                           driverName={realDriverName}
+                          driverPhone={realDriverPhone}
                           status={booking.status}
                           pickupAddress={booking.pickupLocation}
                           dropoffAddress={booking.dropoffLocation}
@@ -372,6 +378,9 @@ export default function MyRides() {
                               <User className="w-3.5 h-3.5 text-emerald-600" /> Passenger ({isInProgress ? 'Trip In-Progress' : 'Trip Accepted'})
                             </div>
                           </div>
+                          <a href={`tel:${realPassengerPhone}`} className="w-11 h-11 bg-white rounded-full shadow-sm border border-emerald-200 flex items-center justify-center text-emerald-600 hover:bg-emerald-100 transition-colors" title={`Call Passenger (${realPassengerPhone})`}>
+                            <Phone className="w-4 h-4" />
+                          </a>
                         </div>
 
                         <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100 flex items-center justify-between">
@@ -427,7 +436,7 @@ export default function MyRides() {
                                   <Star className="w-3.5 h-3.5 text-amber-500 fill-amber-500" /> 5.0 Star (Verified Driver)
                                 </div>
                               </div>
-                              <a href={`tel:${booking.driverPhone || '+2349039725859'}`} className="w-11 h-11 bg-white rounded-full shadow-sm border border-emerald-200 flex items-center justify-center text-emerald-600 hover:bg-emerald-100 transition-colors">
+                              <a href={`tel:${realDriverPhone}`} className="w-11 h-11 bg-white rounded-full shadow-sm border border-emerald-200 flex items-center justify-center text-emerald-600 hover:bg-emerald-100 transition-colors" title={`Call Driver (${realDriverPhone})`}>
                                 <Phone className="w-4 h-4" />
                               </a>
                             </div>

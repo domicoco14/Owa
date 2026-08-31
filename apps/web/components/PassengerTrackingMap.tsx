@@ -1,12 +1,13 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
-import { Navigation, Clock, Car, ShieldCheck, MapPin } from 'lucide-react';
+import { Navigation, Clock, Car, ShieldCheck, MapPin, Phone } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 
 interface PassengerTrackingMapProps {
   driverId: string;
   driverName?: string;
+  driverPhone?: string;
   status: 'ACCEPTED' | 'IN_PROGRESS';
   pickupAddress: string;
   dropoffAddress?: string;
@@ -19,6 +20,7 @@ interface PassengerTrackingMapProps {
 export function PassengerTrackingMap({
   driverId,
   driverName = 'Driver',
+  driverPhone = '07014098126',
   status = 'ACCEPTED',
   pickupAddress,
   dropoffAddress,
@@ -83,7 +85,7 @@ export function PassengerTrackingMap({
     };
   }, [driverId]);
 
-  // 2. Render Google Map with Phase-Aware Destination & Throttled Directions API ETA (25s throttle)
+  // 2. Render Google Map with Phase-Aware Destination & Custom Markers (suppressMarkers: true)
   useEffect(() => {
     if (!mapRef.current) return;
     const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
@@ -96,7 +98,7 @@ export function PassengerTrackingMap({
       if (!googleMapRef.current) {
         const map = new window.google.maps.Map(mapRef.current, {
           center,
-          zoom: 14,
+          zoom: 15,
           disableDefaultUI: false,
           zoomControl: true,
           styles: [
@@ -105,58 +107,73 @@ export function PassengerTrackingMap({
         });
         googleMapRef.current = map;
 
+        // SUPPRESS DEFAULT RED A & B MARKERS
         const renderer = new window.google.maps.DirectionsRenderer({
           map,
-          suppressMarkers: false,
+          suppressMarkers: true,
           polylineOptions: {
             strokeColor: isPickupPhase ? '#2563EB' : '#10B981',
             strokeWeight: 6,
-            strokeOpacity: 0.8,
+            strokeOpacity: 0.85,
           },
         });
         directionsRendererRef.current = renderer;
+      } else if (directionsRendererRef.current) {
+        directionsRendererRef.current.setOptions({
+          suppressMarkers: true,
+          polylineOptions: {
+            strokeColor: isPickupPhase ? '#2563EB' : '#10B981',
+            strokeWeight: 6,
+            strokeOpacity: 0.85,
+          },
+        });
       }
 
-      // Add/Update Destination Location Marker
+      // EXPLICIT CUSTOM DESTINATION MARKER (Pickup vs Dropoff)
       if ((targetLat && targetLng) || targetAddress) {
         const destPos = (targetLat && targetLng)
           ? { lat: targetLat, lng: targetLng }
           : { lat: 6.5244, lng: 3.3792 };
 
+        const labelText = isPickupPhase ? 'PICKUP' : 'DROPOFF';
+        const labelColor = isPickupPhase ? '%232563EB' : '%2310B981';
+        const targetSvg = `data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="48" height="56" viewBox="0 0 48 56"><path d="M24 0C10.7 0 0 10.7 0 24c0 18 24 32 24 32s24-14 24-32C48 10.7 37.3 0 24 0z" fill="${labelColor}" stroke="%23FFFFFF" stroke-width="3"/><circle cx="24" cy="22" r="10" fill="%23FFFFFF"/><text x="24" y="25" font-size="8" font-family="sans-serif" font-weight="900" text-anchor="middle" fill="${labelColor}">${labelText}</text></svg>`;
+
         if (!destinationMarkerRef.current) {
           destinationMarkerRef.current = new window.google.maps.Marker({
             position: destPos,
             map: googleMapRef.current,
-            title: isPickupPhase ? 'Pickup Location' : 'Dropoff Destination',
+            title: isPickupPhase ? `📍 PASSENGER PICKUP (${pickupAddress})` : `🏁 DROPOFF DESTINATION (${targetAddress})`,
             icon: {
-              path: window.google.maps.SymbolPath.CIRCLE,
-              scale: 8,
-              fillColor: isPickupPhase ? '#2563EB' : '#10B981',
-              fillOpacity: 1,
-              strokeColor: '#FFFFFF',
-              strokeWeight: 2,
+              url: targetSvg,
+              scaledSize: new window.google.maps.Size(44, 52),
+              anchor: new window.google.maps.Point(22, 52),
             },
           });
         } else {
           destinationMarkerRef.current.setPosition(destPos);
-          destinationMarkerRef.current.setTitle(isPickupPhase ? 'Pickup Location' : 'Dropoff Destination');
+          destinationMarkerRef.current.setTitle(isPickupPhase ? `📍 PASSENGER PICKUP (${pickupAddress})` : `🏁 DROPOFF DESTINATION (${targetAddress})`);
+          destinationMarkerRef.current.setIcon({
+            url: targetSvg,
+            scaledSize: new window.google.maps.Size(44, 52),
+            anchor: new window.google.maps.Point(22, 52),
+          });
         }
       }
 
-      // Add or Update Live Moving Driver Marker
+      // EXPLICIT CUSTOM DRIVER MARKER (Green Circle with Car Icon & Driver Name)
       if (driverPos && googleMapRef.current) {
+        const driverSvg = `data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40"><circle cx="20" cy="20" r="17" fill="%2310B981" stroke="%23FFFFFF" stroke-width="3"/><path d="M12 24l2-6c.5-1.5 2-2.5 3.5-2.5h5c1.5 0 3 1 3.5 2.5l2 6M10 24h20v4H10z" fill="none" stroke="%23FFFFFF" stroke-width="2.5" stroke-linecap="round"/><circle cx="15" cy="26" r="1.5" fill="%23FFFFFF"/><circle cx="25" cy="26" r="1.5" fill="%23FFFFFF"/></svg>`;
+
         if (!driverMarkerRef.current) {
           driverMarkerRef.current = new window.google.maps.Marker({
             position: driverPos,
             map: googleMapRef.current,
-            title: `${driverName} (Live Location)`,
+            title: `🚘 DRIVER: ${driverName} (Live GPS Position)`,
             icon: {
-              path: window.google.maps.SymbolPath.FORWARD_CLOSED_ARROW,
-              scale: 7,
-              fillColor: '#10B981',
-              fillOpacity: 1,
-              strokeColor: '#FFFFFF',
-              strokeWeight: 2,
+              url: driverSvg,
+              scaledSize: new window.google.maps.Size(40, 40),
+              anchor: new window.google.maps.Point(20, 20),
             },
           });
         } else {
@@ -222,7 +239,7 @@ export function PassengerTrackingMap({
         document.head.appendChild(script);
       }
     }
-  }, [driverPos, targetAddress, targetLat, targetLng, driverName, isPickupPhase]);
+  }, [driverPos, targetAddress, targetLat, targetLng, driverName, isPickupPhase, pickupAddress]);
 
   return (
     <div className="space-y-4 font-sans">
@@ -246,12 +263,23 @@ export function PassengerTrackingMap({
           </div>
         </div>
 
-        <div className="text-right bg-white/20 px-4 py-2 rounded-2xl backdrop-blur-sm">
-          <div className="text-[10px] font-extrabold uppercase text-white/80">
-            {isPickupPhase ? 'Driver Arrival ETA' : 'Destination Arrival ETA'}
-          </div>
-          <div className="text-base font-black text-white flex items-center gap-1">
-            <Clock className="w-4 h-4 text-white" /> {liveEta} {liveDistance ? `(${liveDistance})` : ''}
+        <div className="flex items-center gap-3">
+          {driverPhone && (
+            <a 
+              href={`tel:${driverPhone}`}
+              className="px-3.5 py-2.5 bg-white text-slate-900 font-extrabold text-xs rounded-xl shadow-md hover:bg-slate-100 transition-colors flex items-center gap-1.5"
+            >
+              <Phone className="w-4 h-4 text-emerald-600" /> Call Driver ({driverPhone})
+            </a>
+          )}
+
+          <div className="text-right bg-white/20 px-4 py-2 rounded-2xl backdrop-blur-sm">
+            <div className="text-[10px] font-extrabold uppercase text-white/80">
+              {isPickupPhase ? 'Driver Arrival ETA' : 'Destination Arrival ETA'}
+            </div>
+            <div className="text-base font-black text-white flex items-center gap-1">
+              <Clock className="w-4 h-4 text-white" /> {liveEta} {liveDistance ? `(${liveDistance})` : ''}
+            </div>
           </div>
         </div>
       </div>

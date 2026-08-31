@@ -46,6 +46,7 @@ export function DriverNavigationMap({
   const lastSentRef = useRef<number>(0);
   const googleMapRef = useRef<any>(null);
   const driverMarkerRef = useRef<any>(null);
+  const targetMarkerRef = useRef<any>(null);
   const directionsRendererRef = useRef<any>(null);
 
   const isPickupPhase = status === 'ACCEPTED';
@@ -137,7 +138,7 @@ export function DriverNavigationMap({
       if (!googleMapRef.current) {
         const map = new window.google.maps.Map(mapRef.current, {
           center: defaultCenter,
-          zoom: 14,
+          zoom: 15,
           disableDefaultUI: false,
           zoomControl: true,
           styles: [
@@ -146,45 +147,78 @@ export function DriverNavigationMap({
         });
         googleMapRef.current = map;
 
+        // SUPPRESS DEFAULT RED A & B MARKERS to eliminate confusion
         const renderer = new window.google.maps.DirectionsRenderer({
           map,
-          suppressMarkers: false,
+          suppressMarkers: true,
           polylineOptions: {
             strokeColor: isPickupPhase ? '#2563EB' : '#10B981',
             strokeWeight: 6,
-            strokeOpacity: 0.8,
+            strokeOpacity: 0.85,
           },
         });
         directionsRendererRef.current = renderer;
       } else if (directionsRendererRef.current) {
         // Update polyline color on phase change
         directionsRendererRef.current.setOptions({
+          suppressMarkers: true,
           polylineOptions: {
             strokeColor: isPickupPhase ? '#2563EB' : '#10B981',
             strokeWeight: 6,
-            strokeOpacity: 0.8,
+            strokeOpacity: 0.85,
           },
         });
       }
 
-      // Update or create Driver Marker
+      // EXPLICIT CUSTOM DRIVER MARKER (Green Circle with Car Icon)
       if (driverPos && googleMapRef.current) {
+        const driverSvg = `data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40"><circle cx="20" cy="20" r="17" fill="%2310B981" stroke="%23FFFFFF" stroke-width="3"/><path d="M12 24l2-6c.5-1.5 2-2.5 3.5-2.5h5c1.5 0 3 1 3.5 2.5l2 6M10 24h20v4H10z" fill="none" stroke="%23FFFFFF" stroke-width="2.5" stroke-linecap="round"/><circle cx="15" cy="26" r="1.5" fill="%23FFFFFF"/><circle cx="25" cy="26" r="1.5" fill="%23FFFFFF"/></svg>`;
+
         if (!driverMarkerRef.current) {
           driverMarkerRef.current = new window.google.maps.Marker({
             position: driverPos,
             map: googleMapRef.current,
-            title: 'Your Location (Driver)',
+            title: '🚘 DRIVER (Your Live Position)',
             icon: {
-              path: window.google.maps.SymbolPath.FORWARD_CLOSED_ARROW,
-              scale: 6,
-              fillColor: '#10B981',
-              fillOpacity: 1,
-              strokeColor: '#FFFFFF',
-              strokeWeight: 2,
+              url: driverSvg,
+              scaledSize: new window.google.maps.Size(40, 40),
+              anchor: new window.google.maps.Point(20, 20),
             },
           });
         } else {
           driverMarkerRef.current.setPosition(driverPos);
+        }
+      }
+
+      // EXPLICIT CUSTOM TARGET MARKER (Pickup vs Dropoff)
+      if ((targetLat && targetLng) || targetAddress) {
+        const destPos = (targetLat && targetLng)
+          ? { lat: targetLat, lng: targetLng }
+          : { lat: 6.5244, lng: 3.3792 };
+
+        const labelText = isPickupPhase ? 'PICKUP' : 'DROPOFF';
+        const labelColor = isPickupPhase ? '%232563EB' : '%2310B981';
+        const targetSvg = `data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="48" height="56" viewBox="0 0 48 56"><path d="M24 0C10.7 0 0 10.7 0 24c0 18 24 32 24 32s24-14 24-32C48 10.7 37.3 0 24 0z" fill="${labelColor}" stroke="%23FFFFFF" stroke-width="3"/><circle cx="24" cy="22" r="10" fill="%23FFFFFF"/><text x="24" y="25" font-size="8" font-family="sans-serif" font-weight="900" text-anchor="middle" fill="${labelColor}">${labelText}</text></svg>`;
+
+        if (!targetMarkerRef.current) {
+          targetMarkerRef.current = new window.google.maps.Marker({
+            position: destPos,
+            map: googleMapRef.current,
+            title: isPickupPhase ? `📍 PASSENGER PICKUP (${passengerName})` : `🏁 DROPOFF DESTINATION (${targetAddress})`,
+            icon: {
+              url: targetSvg,
+              scaledSize: new window.google.maps.Size(44, 52),
+              anchor: new window.google.maps.Point(22, 52),
+            },
+          });
+        } else {
+          targetMarkerRef.current.setPosition(destPos);
+          targetMarkerRef.current.setTitle(isPickupPhase ? `📍 PASSENGER PICKUP (${passengerName})` : `🏁 DROPOFF DESTINATION (${targetAddress})`);
+          targetMarkerRef.current.setIcon({
+            url: targetSvg,
+            scaledSize: new window.google.maps.Size(44, 52),
+            anchor: new window.google.maps.Point(22, 52),
+          });
         }
       }
 
@@ -230,7 +264,7 @@ export function DriverNavigationMap({
         document.head.appendChild(script);
       }
     }
-  }, [driverPos, targetAddress, targetLat, targetLng, isPickupPhase]);
+  }, [driverPos, targetAddress, targetLat, targetLng, isPickupPhase, passengerName]);
 
   // Phase 1 -> Phase 2: Start Trip (Pickup Complete)
   const handlePickedUpPassenger = async () => {
@@ -283,6 +317,8 @@ export function DriverNavigationMap({
     }
   };
 
+  const dialPassengerPhone = passengerPhone || '07014098126';
+
   return (
     <div className="space-y-4 font-sans">
       
@@ -320,7 +356,7 @@ export function DriverNavigationMap({
             </div>
 
             <h3 className="text-xl font-black text-white">
-              {isPickupPhase ? 'En Route to Passenger Pickup' : 'Driving to Destination'}
+              {isPickupPhase ? `En Route to ${passengerName}` : 'Driving to Destination'}
             </h3>
             <p className="text-xs text-slate-400 mt-0.5">
               {isPickupPhase ? 'Pickup: ' : 'Dropoff: '}
@@ -328,7 +364,7 @@ export function DriverNavigationMap({
             </p>
           </div>
 
-          {/* External Google Maps Deep Link & Phone Call */}
+          {/* External Google Maps Deep Link & Direct Call Passenger */}
           <div className="flex flex-wrap items-center gap-2.5">
             <a 
               href={googleMapsNavUrl}
@@ -339,14 +375,12 @@ export function DriverNavigationMap({
               <ExternalLink className="w-4 h-4" /> Navigate in Google Maps
             </a>
 
-            {passengerPhone && (
-              <a 
-                href={`tel:${passengerPhone}`} 
-                className="px-3.5 py-2.5 bg-slate-800 hover:bg-slate-700 text-white font-bold rounded-xl text-xs flex items-center gap-1.5 border border-slate-700 transition-colors"
-              >
-                <Phone className="w-4 h-4 text-emerald-400" /> Call Passenger
-              </a>
-            )}
+            <a 
+              href={`tel:${dialPassengerPhone}`} 
+              className="px-3.5 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl text-xs flex items-center gap-1.5 shadow-md transition-colors"
+            >
+              <Phone className="w-4 h-4 text-white" /> Call Passenger ({dialPassengerPhone})
+            </a>
           </div>
         </div>
 
@@ -381,7 +415,7 @@ export function DriverNavigationMap({
 
       </div>
 
-      {/* Interactive Google Fallback Map */}
+      {/* Interactive Google Map with Custom Markers & suppressed default pins */}
       <div className="relative w-full h-[380px] rounded-3xl overflow-hidden shadow-md border border-slate-200 bg-slate-100">
         <div ref={mapRef} className="w-full h-full" />
       </div>

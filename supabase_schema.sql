@@ -3,11 +3,12 @@
 -- Run this in your Supabase Dashboard SQL Editor (https://supabase.com/dashboard)
 -- ====================================================================
 
--- 1. Create ride_requests table
+-- 1. Create or update ride_requests table
 CREATE TABLE IF NOT EXISTS public.ride_requests (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     passenger_id UUID,
     passenger_name TEXT NOT NULL,
+    passenger_phone TEXT,
     pickup_address TEXT NOT NULL,
     dropoff_address TEXT NOT NULL,
     pickup_lat DOUBLE PRECISION,
@@ -26,6 +27,9 @@ CREATE TABLE IF NOT EXISTS public.ride_requests (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+-- Ensure passenger_phone column exists if table was created previously
+ALTER TABLE public.ride_requests ADD COLUMN IF NOT EXISTS passenger_phone TEXT;
+
 -- Remove strict foreign key constraints to allow flexible user auth IDs
 ALTER TABLE public.ride_requests DROP CONSTRAINT IF EXISTS ride_requests_passenger_id_fkey;
 ALTER TABLE public.ride_requests DROP CONSTRAINT IF EXISTS ride_requests_accepted_driver_id_fkey;
@@ -36,10 +40,12 @@ CREATE TABLE IF NOT EXISTS public.ride_bids (
     ride_request_id UUID REFERENCES public.ride_requests(id) ON DELETE CASCADE,
     driver_id UUID,
     driver_name TEXT NOT NULL,
+    driver_phone TEXT,
     bid_amount NUMERIC NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+ALTER TABLE public.ride_bids ADD COLUMN IF NOT EXISTS driver_phone TEXT;
 ALTER TABLE public.ride_bids DROP CONSTRAINT IF EXISTS ride_bids_driver_id_fkey;
 
 -- 3. Create driver_locations table for live GPS tracking
