@@ -35,21 +35,21 @@ export default function ProfilePage() {
 
       const meta = session?.user?.user_metadata || {};
       const userCacheKey = userId ? `owa_user_profile_${userId}` : 'owa_user_profile';
-      const localCache = typeof window !== 'undefined' ? JSON.parse(localStorage.getItem(userCacheKey) || '{}') : {};
+      const localCache = typeof window !== 'undefined' ? JSON.parse(localStorage.getItem(userCacheKey) || localStorage.getItem('owa_user_profile') || '{}') : {};
 
       // 1. Try Backend API
       try {
         const data = await apiFetch('/users/me');
         if (data && (data.fullName || data.email)) {
           const profile = {
-            fullName: data.fullName || meta.full_name || meta.fullName || session?.user?.email || '',
-            phoneNumber: data.phoneNumber || meta.phoneNumber || '',
-            dateOfBirth: data.dateOfBirth ? new Date(data.dateOfBirth).toISOString().split('T')[0] : (meta.dateOfBirth || ''),
-            gender: data.gender || meta.gender || '',
-            emergencyContactName: data.emergencyContactName || meta.emergencyContactName || '',
-            emergencyContactPhone: data.emergencyContactPhone || meta.emergencyContactPhone || '',
-            city: data.city || meta.city || '',
-            profilePictureUrl: data.profilePictureUrl || meta.avatar_url || meta.profilePictureUrl || '',
+            fullName: data.fullName || meta.full_name || meta.fullName || meta.name || localCache.fullName || session?.user?.email?.split('@')[0] || '',
+            phoneNumber: data.phoneNumber || meta.phoneNumber || meta.phone || meta.phone_number || localCache.phoneNumber || '',
+            dateOfBirth: data.dateOfBirth ? new Date(data.dateOfBirth).toISOString().split('T')[0] : (meta.dateOfBirth || meta.date_of_birth || localCache.dateOfBirth || ''),
+            gender: data.gender || meta.gender || localCache.gender || '',
+            emergencyContactName: data.emergencyContactName || meta.emergencyContactName || meta.emergency_contact_name || localCache.emergencyContactName || '',
+            emergencyContactPhone: data.emergencyContactPhone || meta.emergencyContactPhone || meta.emergency_contact_phone || localCache.emergencyContactPhone || '',
+            city: data.city || meta.city || meta.homeCity || localCache.city || '',
+            profilePictureUrl: data.profilePictureUrl || meta.avatar_url || meta.profilePictureUrl || localCache.profilePictureUrl || '',
           };
           setFormData(profile);
           if (typeof window !== 'undefined' && userId) {
@@ -62,16 +62,16 @@ export default function ProfilePage() {
         console.warn('Backend profile fetch notice, fallback to Supabase session metadata:', err);
       }
 
-      // 2. Supabase Auth Session Metadata (Isolated per User ID)
+      // 2. Supabase Auth Session Metadata (Isolated per User ID with multi-key fallback)
       if (session?.user) {
         setFormData({
-          fullName: meta.full_name || meta.fullName || localCache.fullName || session.user.email || '',
-          phoneNumber: meta.phoneNumber || localCache.phoneNumber || '',
-          dateOfBirth: meta.dateOfBirth || localCache.dateOfBirth || '',
+          fullName: meta.full_name || meta.fullName || meta.name || localCache.fullName || session.user.email || '',
+          phoneNumber: meta.phoneNumber || meta.phone || meta.phone_number || localCache.phoneNumber || '',
+          dateOfBirth: meta.dateOfBirth || meta.date_of_birth || localCache.dateOfBirth || '',
           gender: meta.gender || localCache.gender || '',
-          emergencyContactName: meta.emergencyContactName || localCache.emergencyContactName || '',
-          emergencyContactPhone: meta.emergencyContactPhone || localCache.emergencyContactPhone || '',
-          city: meta.city || localCache.city || '',
+          emergencyContactName: meta.emergencyContactName || meta.emergency_contact_name || localCache.emergencyContactName || '',
+          emergencyContactPhone: meta.emergencyContactPhone || meta.emergency_contact_phone || localCache.emergencyContactPhone || '',
+          city: meta.city || meta.homeCity || localCache.city || '',
           profilePictureUrl: meta.avatar_url || meta.profilePictureUrl || localCache.profilePictureUrl || '',
         });
       }
@@ -140,11 +140,14 @@ export default function ProfilePage() {
       const cleanMetadata: any = {
         full_name: formData.fullName,
         fullName: formData.fullName,
+        phone: formData.phoneNumber,
         phoneNumber: formData.phoneNumber,
         dateOfBirth: formData.dateOfBirth,
         gender: formData.gender,
         emergencyContactName: formData.emergencyContactName,
+        emergency_contact_name: formData.emergencyContactName,
         emergencyContactPhone: formData.emergencyContactPhone,
+        emergency_contact_phone: formData.emergencyContactPhone,
         city: formData.city,
         avatar_url: formData.profilePictureUrl,
         profilePictureUrl: formData.profilePictureUrl,
@@ -277,7 +280,7 @@ export default function ProfilePage() {
                     placeholder="Enter your full name"
                     value={formData.fullName}
                     onChange={handleChange}
-                    className="w-full pl-12 pr-4 py-3 bg-slate-50/50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition-all font-semibold text-sm"
+                    className="w-full pl-12 pr-4 py-3.5 bg-slate-50 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-600 focus:bg-white outline-none transition-all font-bold text-slate-900 text-sm placeholder:text-slate-400 placeholder:font-normal"
                   />
                 </div>
               </div>
@@ -293,7 +296,7 @@ export default function ProfilePage() {
                     placeholder="e.g. 09039725859"
                     value={formData.phoneNumber}
                     onChange={handleChange}
-                    className="w-full pl-12 pr-4 py-3 bg-slate-50/50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition-all font-semibold text-sm"
+                    className="w-full pl-12 pr-4 py-3.5 bg-slate-50 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-600 focus:bg-white outline-none transition-all font-bold text-slate-900 text-sm placeholder:text-slate-400 placeholder:font-normal"
                   />
                 </div>
               </div>
@@ -308,7 +311,7 @@ export default function ProfilePage() {
                     placeholder="e.g. Yaba, Lagos"
                     value={formData.city}
                     onChange={handleChange}
-                    className="w-full pl-12 pr-4 py-3 bg-slate-50/50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition-all font-semibold text-sm"
+                    className="w-full pl-12 pr-4 py-3.5 bg-slate-50 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-600 focus:bg-white outline-none transition-all font-bold text-slate-900 text-sm placeholder:text-slate-400 placeholder:font-normal"
                   />
                 </div>
               </div>
@@ -319,7 +322,7 @@ export default function ProfilePage() {
                   name="gender"
                   value={formData.gender}
                   onChange={handleChange}
-                  className="w-full px-4 py-3 bg-slate-50/50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition-all font-semibold text-sm"
+                  className="w-full px-4 py-3.5 bg-slate-50 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-600 focus:bg-white outline-none transition-all font-bold text-slate-900 text-sm"
                 >
                   <option value="">Select gender</option>
                   <option value="Male">Male</option>
@@ -337,7 +340,7 @@ export default function ProfilePage() {
                     name="dateOfBirth"
                     value={formData.dateOfBirth}
                     onChange={handleChange}
-                    className="w-full pl-12 pr-4 py-3 bg-slate-50/50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition-all font-semibold text-sm"
+                    className="w-full pl-12 pr-4 py-3.5 bg-slate-50 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-600 focus:bg-white outline-none transition-all font-bold text-slate-900 text-sm"
                   />
                 </div>
               </div>
@@ -357,7 +360,7 @@ export default function ProfilePage() {
                     placeholder="e.g. Olajire Akinsola"
                     value={formData.emergencyContactName}
                     onChange={handleChange}
-                    className="w-full pl-12 pr-4 py-3 bg-slate-50/50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition-all font-semibold text-sm"
+                    className="w-full pl-12 pr-4 py-3.5 bg-slate-50 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-600 focus:bg-white outline-none transition-all font-bold text-slate-900 text-sm placeholder:text-slate-400 placeholder:font-normal"
                   />
                 </div>
               </div>
@@ -372,7 +375,7 @@ export default function ProfilePage() {
                     placeholder="e.g. 08054882508"
                     value={formData.emergencyContactPhone}
                     onChange={handleChange}
-                    className="w-full pl-12 pr-4 py-3 bg-slate-50/50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition-all font-semibold text-sm"
+                    className="w-full pl-12 pr-4 py-3.5 bg-slate-50 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-600 focus:bg-white outline-none transition-all font-bold text-slate-900 text-sm placeholder:text-slate-400 placeholder:font-normal"
                   />
                 </div>
               </div>
