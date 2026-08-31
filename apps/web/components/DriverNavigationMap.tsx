@@ -317,7 +317,7 @@ export function DriverNavigationMap({
     }
   };
 
-  const dialPassengerPhone = passengerPhone || '07014098126';
+  const dialPassengerPhone = passengerPhone || '';
 
   return (
     <div className="space-y-4 font-sans">
@@ -375,12 +375,18 @@ export function DriverNavigationMap({
               <ExternalLink className="w-4 h-4" /> Navigate in Google Maps
             </a>
 
-            <a 
-              href={`tel:${dialPassengerPhone}`} 
-              className="px-3.5 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl text-xs flex items-center gap-1.5 shadow-md transition-colors"
-            >
-              <Phone className="w-4 h-4 text-white" /> Call Passenger ({dialPassengerPhone})
-            </a>
+            {dialPassengerPhone ? (
+              <a 
+                href={`tel:${dialPassengerPhone}`} 
+                className="px-3.5 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl text-xs flex items-center gap-1.5 shadow-md transition-colors"
+              >
+                <Phone className="w-4 h-4 text-white" /> Call Passenger ({dialPassengerPhone})
+              </a>
+            ) : (
+              <span className="px-3.5 py-2.5 bg-slate-800 text-slate-400 font-bold rounded-xl text-xs flex items-center gap-1.5">
+                <Phone className="w-4 h-4 text-slate-500" /> Call Passenger
+              </span>
+            )}
           </div>
         </div>
 

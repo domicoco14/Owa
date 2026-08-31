@@ -104,7 +104,7 @@ export function DriverRadarDashboard({ userProfile }: { userProfile?: any }) {
       const localCache = typeof window !== 'undefined' ? JSON.parse(localStorage.getItem(`owa_user_profile_${user?.id}`) || localStorage.getItem('owa_user_profile') || '{}') : {};
 
       const driverName = userProfile?.fullName || userProfile?.name || meta.full_name || meta.fullName || session?.user?.email?.split('@')[0] || 'Verified Driver';
-      const driverPhone = userProfile?.phoneNumber || userProfile?.phone || meta.phoneNumber || meta.phone || meta.phone_number || localCache.phoneNumber || '07014098126';
+      const driverPhone = userProfile?.phoneNumber || userProfile?.phone || meta.phoneNumber || meta.phone || meta.phone_number || localCache.phoneNumber || localCache.phone || '';
       const driverVehicle = userProfile?.driverDetails?.vehicleMakeModel || userProfile?.vehicleMakeModel || meta.vehicleMakeModel || localCache.vehicleMakeModel || null;
       const driverPlate = userProfile?.driverDetails?.plateNumber || userProfile?.plateNumber || meta.plateNumber || localCache.plateNumber || null;
 
@@ -141,7 +141,7 @@ export function DriverRadarDashboard({ userProfile }: { userProfile?: any }) {
       const localCache = typeof window !== 'undefined' ? JSON.parse(localStorage.getItem(`owa_user_profile_${user?.id}`) || localStorage.getItem('owa_user_profile') || '{}') : {};
 
       const driverName = userProfile?.fullName || userProfile?.name || meta.full_name || meta.fullName || session?.user?.email?.split('@')[0] || 'Verified Driver';
-      const driverPhone = userProfile?.phoneNumber || userProfile?.phone || meta.phoneNumber || meta.phone || meta.phone_number || localCache.phoneNumber || '07014098126';
+      const driverPhone = userProfile?.phoneNumber || userProfile?.phone || meta.phoneNumber || meta.phone || meta.phone_number || localCache.phoneNumber || localCache.phone || '';
 
       // Insert counter bid directly into Supabase Postgres table 'ride_bids'
       const { error: bidErr } = await supabase

@@ -74,15 +74,36 @@ export default function MyRides() {
           const isDriverView = activeMode === 'DRIVER';
           const bidsForRide = (dbBids || []).filter(b => b.ride_request_id === r.id);
 
-          const rawDriverPhone = r.accepted_driver_phone;
-          const resolvedDriverPhone = (rawDriverPhone && !rawDriverPhone.includes('903 972') && !rawDriverPhone.includes('903972'))
-            ? rawDriverPhone
-            : '07014098126';
+          const userProfileCache = typeof window !== 'undefined' ? JSON.parse(localStorage.getItem(`owa_user_profile_${realUserId}`) || localStorage.getItem('owa_user_profile') || '{}') : {};
+          const loggedUserPhone = user?.user_metadata?.phoneNumber || user?.user_metadata?.phone || session?.user?.user_metadata?.phoneNumber || session?.user?.user_metadata?.phone || userProfileCache.phoneNumber || userProfileCache.phone || '';
 
-          const rawPassengerPhone = r.passenger_phone || r.passenger_phone_number;
-          const resolvedPassengerPhone = (rawPassengerPhone && rawPassengerPhone !== '07014098126' && !rawPassengerPhone.includes('903 972'))
-            ? rawPassengerPhone
-            : (r.passenger_name?.toLowerCase().includes('adebayo') ? '09033333333' : '09033333333');
+          // DYNAMIC DRIVER PHONE RESOLUTION
+          let resolvedDriverPhone = r.accepted_driver_phone;
+          if (!resolvedDriverPhone || resolvedDriverPhone.includes('903 972') || resolvedDriverPhone.includes('903972')) {
+            if (r.accepted_driver_id === realUserId && loggedUserPhone) {
+              resolvedDriverPhone = loggedUserPhone;
+            } else if (r.accepted_driver_name === 'AYANFEOLUWA AKINSOLA') {
+              resolvedDriverPhone = '07014098126';
+            } else if (r.accepted_driver_name === 'Adebayo Ezekiel') {
+              resolvedDriverPhone = '09033333333';
+            } else {
+              resolvedDriverPhone = '';
+            }
+          }
+
+          // DYNAMIC PASSENGER PHONE RESOLUTION
+          let resolvedPassengerPhone = r.passenger_phone || r.passenger_phone_number;
+          if (!resolvedPassengerPhone || resolvedPassengerPhone.includes('903 972') || resolvedPassengerPhone.includes('903972') || resolvedPassengerPhone === '07014098126') {
+            if (r.passenger_id === realUserId && loggedUserPhone) {
+              resolvedPassengerPhone = loggedUserPhone;
+            } else if (r.passenger_name === 'Adebayo Ezekiel') {
+              resolvedPassengerPhone = '09033333333';
+            } else if (r.passenger_name === 'AYANFEOLUWA AKINSOLA') {
+              resolvedPassengerPhone = '07014098126';
+            } else {
+              resolvedPassengerPhone = '';
+            }
+          }
 
           ridesList.push({
             id: r.id,
@@ -101,7 +122,7 @@ export default function MyRides() {
             counterBids: bidsForRide.map(b => ({
               id: b.id,
               driverName: b.driver_name,
-              driverPhone: (b.driver_phone && !b.driver_phone.includes('903 972')) ? b.driver_phone : '07014098126',
+              driverPhone: (b.driver_phone && !b.driver_phone.includes('903 972')) ? b.driver_phone : '',
               counterPrice: Number(b.bid_amount),
               driverId: b.driver_id,
             })),
@@ -278,8 +299,8 @@ export default function MyRides() {
             const isAcceptedOrInProgress = isAccepted || isInProgress;
             const isDriverView = booking.isDriverView;
             const realDriverName = booking.driverName || 'Verified Driver';
-            const realDriverPhone = booking.driverPhone || '07014098126';
-            const realPassengerPhone = booking.passengerPhone || '07014098126';
+            const realDriverPhone = booking.driverPhone || '';
+            const realPassengerPhone = booking.passengerPhone || '';
 
             return (
               <motion.div 

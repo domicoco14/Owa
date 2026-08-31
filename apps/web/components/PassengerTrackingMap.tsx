@@ -20,7 +20,7 @@ interface PassengerTrackingMapProps {
 export function PassengerTrackingMap({
   driverId,
   driverName = 'Driver',
-  driverPhone = '07014098126',
+  driverPhone,
   status = 'ACCEPTED',
   pickupAddress,
   dropoffAddress,

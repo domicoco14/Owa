@@ -289,11 +289,15 @@ export default function BookRide() {
         session?.user?.email?.split('@')[0] || 
         'Passenger';
 
+      const localCache = typeof window !== 'undefined' ? JSON.parse(localStorage.getItem(`owa_user_profile_${realUserId}`) || localStorage.getItem('owa_user_profile') || '{}') : {};
+
       const passengerPhone = user?.user_metadata?.phone || 
         user?.user_metadata?.phoneNumber || 
         session?.user?.user_metadata?.phone || 
         session?.user?.user_metadata?.phoneNumber || 
-        '07014098126';
+        localCache.phoneNumber || 
+        localCache.phone || 
+        '';
 
       const payload: any = {
         passenger_id: realUserId,
