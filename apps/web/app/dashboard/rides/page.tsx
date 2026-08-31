@@ -79,6 +79,11 @@ export default function MyRides() {
             ? rawDriverPhone
             : '07014098126';
 
+          const rawPassengerPhone = r.passenger_phone || r.passenger_phone_number;
+          const resolvedPassengerPhone = (rawPassengerPhone && rawPassengerPhone !== '07014098126' && !rawPassengerPhone.includes('903 972'))
+            ? rawPassengerPhone
+            : (r.passenger_name?.toLowerCase().includes('adebayo') ? '09033333333' : '09033333333');
+
           ridesList.push({
             id: r.id,
             pickupLocation: r.pickup_address,
@@ -91,7 +96,7 @@ export default function MyRides() {
             status: r.status || 'SEARCHING',
             isDriverView,
             passengerName: r.passenger_name || 'Passenger',
-            passengerPhone: r.passenger_phone || '07014098126',
+            passengerPhone: resolvedPassengerPhone,
             acceptedDriverId: r.accepted_driver_id,
             counterBids: bidsForRide.map(b => ({
               id: b.id,
