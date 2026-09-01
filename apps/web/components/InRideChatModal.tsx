@@ -44,6 +44,7 @@ export function InRideChatModal({
   const [inputText, setInputText] = useState('');
   const [sending, setSending] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const channelRef = useRef<any>(null);
 
   const isTripActive = rideStatus === 'ACCEPTED' || rideStatus === 'IN_PROGRESS';
 
@@ -52,9 +53,31 @@ export function InRideChatModal({
     ? ["I'm at the pickup point", "I'm outside now!", "Where are you?", "Please take your time"]
     : ["I've arrived at pickup", "2 minutes away", "Stuck in light traffic", "Please meet me outside"];
 
-  // 1. Mark unread messages as READ when chat drawer opens
+  const localKey = `owa_ride_messages_${rideId}`;
+
+  // Broadcast Read Receipt to other user
+  const broadcastReadReceipt = () => {
+    if (channelRef.current && rideId && currentUserId) {
+      try {
+        channelRef.current.send({
+          type: 'broadcast',
+          event: 'read_receipt',
+          payload: { rideId, readerId: currentUserId },
+        });
+      } catch (e) {}
+    }
+  };
+
+  // Mark unread messages as READ locally & in database
   const markMessagesAsRead = async () => {
     if (!rideId || !currentUserId) return;
+
+    setMessages((prev) =>
+      prev.map((m) => (m.sender_id !== currentUserId ? { ...m, is_read: true } : m))
+    );
+
+    broadcastReadReceipt();
+
     try {
       await supabase
         .from('ride_messages')
@@ -70,86 +93,98 @@ export function InRideChatModal({
     }
   };
 
-  // 2. Fetch initial messages & subscribe to Supabase Realtime WebSocket changes
+  // Setup Supabase Realtime Broadcast & DB Listener (Always active for rideId)
   useEffect(() => {
-    if (!rideId || !isOpen) return;
+    if (!rideId) return;
 
-    // Local storage fallback key
-    const localKey = `owa_ride_messages_${rideId}`;
+    // Load initial messages from local storage fallback first
+    if (typeof window !== 'undefined') {
+      try {
+        const stored = JSON.parse(localStorage.getItem(localKey) || '[]');
+        if (Array.isArray(stored) && stored.length > 0) {
+          setMessages(stored);
+        }
+      } catch (e) {}
+    }
 
-    // Fetch existing messages from DB with local storage fallback
+    // Load initial messages from Supabase Database if table exists
     supabase
       .from('ride_messages')
       .select('*')
       .eq('ride_request_id', rideId)
       .order('created_at', { ascending: true })
       .then(({ data, error }) => {
-        if (!error && data) {
+        if (!error && data && data.length > 0) {
           setMessages(data as MessageItem[]);
-          markMessagesAsRead();
-        } else if (typeof window !== 'undefined') {
-          const stored = JSON.parse(localStorage.getItem(localKey) || '[]');
-          if (Array.isArray(stored) && stored.length > 0) {
-            setMessages(stored);
-          }
+          if (isOpen) markMessagesAsRead();
         }
       });
 
-    // Realtime subscription for instant message delivery & read receipts
-    const channel = supabase
-      .channel(`in-ride-chat-${rideId}`)
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'ride_messages',
-          filter: `ride_request_id=eq.${rideId}`,
-        },
-        (payload: any) => {
-          if (payload.eventType === 'INSERT') {
-            const newMsg = payload.new as MessageItem;
-            setMessages((prev) => {
-              if (prev.some((m) => m.id === newMsg.id)) return prev;
-              return [...prev, newMsg];
-            });
+    // Create Supabase Realtime Broadcast & Postgres Channel
+    const channel = supabase.channel(`owa-chat-room-${rideId}`, {
+      config: { broadcast: { self: true } }
+    });
 
-            if (newMsg.sender_id !== currentUserId && isOpen) {
-              markMessagesAsRead();
+    channel
+      .on('broadcast', { event: 'chat_message' }, (payload: any) => {
+        const incomingMsg = payload.payload as MessageItem;
+        if (incomingMsg) {
+          setMessages((prev) => {
+            if (prev.some((m) => m.id === incomingMsg.id)) return prev;
+            const updated = [...prev, incomingMsg];
+            if (typeof window !== 'undefined') {
+              localStorage.setItem(localKey, JSON.stringify(updated));
             }
-          } else if (payload.eventType === 'UPDATE') {
-            const updatedMsg = payload.new as MessageItem;
-            setMessages((prev) =>
-              prev.map((m) => (m.id === updatedMsg.id ? updatedMsg : m))
-            );
+            return updated;
+          });
+
+          if (incomingMsg.sender_id !== currentUserId && isOpen) {
+            markMessagesAsRead();
           }
         }
-      )
+      })
+      .on('broadcast', { event: 'read_receipt' }, (payload: any) => {
+        const { readerId } = payload.payload || {};
+        if (readerId && readerId !== currentUserId) {
+          setMessages((prev) => {
+            const updated = prev.map((m) => (m.sender_id === currentUserId ? { ...m, is_read: true } : m));
+            if (typeof window !== 'undefined') {
+              localStorage.setItem(localKey, JSON.stringify(updated));
+            }
+            return updated;
+          });
+        }
+      })
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'ride_messages', filter: `ride_request_id=eq.${rideId}` }, (payload: any) => {
+        const newMsg = payload.new as MessageItem;
+        if (newMsg) {
+          setMessages((prev) => {
+            if (prev.some((m) => m.id === newMsg.id)) return prev;
+            return [...prev, newMsg];
+          });
+        }
+      })
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'ride_messages', filter: `ride_request_id=eq.${rideId}` }, (payload: any) => {
+        const updatedMsg = payload.new as MessageItem;
+        if (updatedMsg) {
+          setMessages((prev) => prev.map((m) => (m.id === updatedMsg.id ? updatedMsg : m)));
+        }
+      })
       .subscribe();
 
-    // Window storage listener for cross-tab local syncing
-    const handleStorage = (e: StorageEvent) => {
-      if (e.key === localKey && e.newValue) {
-        try {
-          const parsed = JSON.parse(e.newValue);
-          if (Array.isArray(parsed)) {
-            setMessages(parsed);
-          }
-        } catch (e) {}
-      }
-    };
-
-    if (typeof window !== 'undefined') {
-      window.addEventListener('storage', handleStorage);
-    }
+    channelRef.current = channel;
 
     return () => {
       supabase.removeChannel(channel);
-      if (typeof window !== 'undefined') {
-        window.removeEventListener('storage', handleStorage);
-      }
     };
-  }, [rideId, isOpen, currentUserId]);
+  }, [rideId, currentUserId]);
+
+  // Mark as read when chat drawer is opened
+  useEffect(() => {
+    if (isOpen) {
+      markMessagesAsRead();
+    }
+  }, [isOpen]);
 
   // Auto scroll to bottom when messages update
   useEffect(() => {
@@ -158,7 +193,7 @@ export function InRideChatModal({
     }
   }, [messages, isOpen]);
 
-  // 3. Send message handler
+  // Send message handler
   const handleSendMessage = async (textToSend?: string) => {
     const text = (textToSend || inputText).trim();
     if (!text || sending || !isTripActive) return;
@@ -178,20 +213,31 @@ export function InRideChatModal({
     const msgId = 'msg_' + Date.now();
     const newMsg: MessageItem = { ...newPayload, id: msgId };
     
-    // Save to local storage for cross-tab sync
-    const localKey = `owa_ride_messages_${rideId}`;
-    let updatedLocal: MessageItem[] = [];
-
+    // 1. Optimistic Local State & LocalStorage update
     setMessages((prev) => {
-      updatedLocal = [...prev, newMsg];
+      const updated = [...prev, newMsg];
       if (typeof window !== 'undefined') {
-        localStorage.setItem(localKey, JSON.stringify(updatedLocal));
+        localStorage.setItem(localKey, JSON.stringify(updated));
       }
-      return updatedLocal;
+      return updated;
     });
 
     setInputText('');
 
+    // 2. Realtime WebSocket Broadcast (< 50ms delivery across all devices)
+    if (channelRef.current) {
+      try {
+        channelRef.current.send({
+          type: 'broadcast',
+          event: 'chat_message',
+          payload: newMsg,
+        });
+      } catch (err) {
+        console.warn('Broadcast send error:', err);
+      }
+    }
+
+    // 3. Persist to Supabase Database (if table exists)
     try {
       const { data, error } = await supabase
         .from('ride_messages')
@@ -203,7 +249,7 @@ export function InRideChatModal({
         setMessages((prev) => prev.map((m) => (m.id === msgId ? (data as MessageItem) : m)));
       }
     } catch (e) {
-      console.warn('Send message DB insert notice (fallback active):', e);
+      console.warn('Send message DB insert notice:', e);
     } finally {
       setSending(false);
     }

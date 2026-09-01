@@ -64,37 +64,22 @@ export function DriverNavigationMap({
     ? `https://www.google.com/maps/dir/?api=1&destination=${targetLat},${targetLng}&travelmode=driving`
     : `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(targetAddress)}&travelmode=driving`;
 
-  // Fetch unread messages & subscribe for badge counter
+  // Fetch unread messages & subscribe for badge counter via Broadcast & DB
   useEffect(() => {
     if (!rideId || !driverId) return;
 
-    const fetchUnread = async () => {
-      const { count } = await supabase
-        .from('ride_messages')
-        .select('*', { count: 'exact', head: true })
-        .eq('ride_request_id', rideId)
-        .neq('sender_id', driverId)
-        .eq('is_read', false);
-      
-      setUnreadCount(count || 0);
-    };
+    const channel = supabase.channel(`owa-chat-room-${rideId}`);
 
-    fetchUnread();
-
-    const channel = supabase
-      .channel(`driver-nav-unread-${rideId}`)
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'ride_messages',
-          filter: `ride_request_id=eq.${rideId}`,
-        },
-        () => {
-          fetchUnread();
+    channel
+      .on('broadcast', { event: 'chat_message' }, (payload: any) => {
+        const msg = payload.payload;
+        if (msg && msg.sender_id !== driverId && !isChatOpen) {
+          setUnreadCount((prev) => prev + 1);
         }
-      )
+      })
+      .on('broadcast', { event: 'read_receipt' }, () => {
+        setUnreadCount(0);
+      })
       .subscribe();
 
     return () => {

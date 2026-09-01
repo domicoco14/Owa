@@ -54,37 +54,22 @@ export function PassengerTrackingMap({
   const targetLat = isPickupPhase ? pickupLat : dropoffLat;
   const targetLng = isPickupPhase ? pickupLng : dropoffLng;
 
-  // Unread badge counter logic
+  // Unread badge counter logic via Broadcast channel
   useEffect(() => {
     if (!rideId || !passengerId) return;
 
-    const fetchUnread = async () => {
-      const { count } = await supabase
-        .from('ride_messages')
-        .select('*', { count: 'exact', head: true })
-        .eq('ride_request_id', rideId)
-        .neq('sender_id', passengerId)
-        .eq('is_read', false);
-      
-      setUnreadCount(count || 0);
-    };
+    const channel = supabase.channel(`owa-chat-room-${rideId}`);
 
-    fetchUnread();
-
-    const channel = supabase
-      .channel(`passenger-tracking-unread-${rideId}`)
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'ride_messages',
-          filter: `ride_request_id=eq.${rideId}`,
-        },
-        () => {
-          fetchUnread();
+    channel
+      .on('broadcast', { event: 'chat_message' }, (payload: any) => {
+        const msg = payload.payload;
+        if (msg && msg.sender_id !== passengerId && !isChatOpen) {
+          setUnreadCount((prev) => prev + 1);
         }
-      )
+      })
+      .on('broadcast', { event: 'read_receipt' }, () => {
+        setUnreadCount(0);
+      })
       .subscribe();
 
     return () => {
