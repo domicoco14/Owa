@@ -72,7 +72,7 @@ export default function MyRides() {
         dbRequests.forEach((r: any) => {
           const isAcceptedOrInProgress = r.status === 'ACCEPTED' || r.status === 'IN_PROGRESS';
           const isDriverView = activeMode === 'DRIVER';
-          const bidsForRide = (dbBids || []).filter(b => b.ride_request_id === r.id);
+          const bidsForRide = (dbBids || []).filter(b => b.ride_request_id === r.id && Number(b.bid_amount) >= 0);
 
           const userProfileCache = typeof window !== 'undefined' ? JSON.parse(localStorage.getItem(`owa_user_profile_${realUserId}`) || localStorage.getItem('owa_user_profile') || '{}') : {};
           const loggedUserPhone = user?.user_metadata?.phoneNumber || user?.user_metadata?.phone || session?.user?.user_metadata?.phoneNumber || session?.user?.user_metadata?.phone || userProfileCache.phoneNumber || userProfileCache.phone || '';

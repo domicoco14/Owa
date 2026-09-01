@@ -58,6 +58,19 @@ export function PassengerTrackingMap({
   useEffect(() => {
     if (!rideId || !passengerId) return;
 
+    const fetchUnread = async () => {
+      const { count } = await supabase
+        .from('ride_bids')
+        .select('*', { count: 'exact', head: true })
+        .eq('ride_request_id', rideId)
+        .eq('bid_amount', -1)
+        .neq('driver_id', passengerId);
+      
+      setUnreadCount(count || 0);
+    };
+
+    fetchUnread();
+
     const channel = supabase.channel(`owa-chat-room-${rideId}`);
 
     channel
@@ -69,6 +82,12 @@ export function PassengerTrackingMap({
       })
       .on('broadcast', { event: 'read_receipt' }, () => {
         setUnreadCount(0);
+      })
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'ride_bids', filter: `ride_request_id=eq.${rideId}` }, (payload: any) => {
+        const row = payload.new;
+        if (row && Number(row.bid_amount) === -1 && row.driver_id !== passengerId && !isChatOpen) {
+          setUnreadCount((prev) => prev + 1);
+        }
       })
       .subscribe();
 

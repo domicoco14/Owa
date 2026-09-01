@@ -2,10 +2,10 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Send, CheckCheck, Check, Lock, MessageSquare, Phone, User, ShieldCheck } from 'lucide-react';
+import { X, Send, CheckCheck, Check, Lock, MessageSquare, Phone, ShieldCheck } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 
-interface MessageItem {
+export interface MessageItem {
   id: string;
   ride_request_id: string;
   sender_id: string;
@@ -55,6 +55,27 @@ export function InRideChatModal({
 
   const localKey = `owa_ride_messages_${rideId}`;
 
+  // Convert raw DB ride_bids row (with negative bid_amount) to MessageItem
+  const parseBidToMessage = (b: any): MessageItem | null => {
+    if (!b || Number(b.bid_amount) >= 0) return null;
+    const rawStr = b.driver_phone || '';
+    const isPassenger = rawStr.startsWith('PASSENGER::');
+    const isDriver = rawStr.startsWith('DRIVER::');
+    const role: 'PASSENGER' | 'DRIVER' = isPassenger ? 'PASSENGER' : (isDriver ? 'DRIVER' : 'PASSENGER');
+    const text = isPassenger || isDriver ? rawStr.split('::').slice(1).join('::') : rawStr;
+
+    return {
+      id: b.id,
+      ride_request_id: b.ride_request_id,
+      sender_id: b.driver_id || 'unknown',
+      sender_name: b.driver_name || 'User',
+      sender_role: role,
+      message_text: text || 'Message',
+      is_read: Number(b.bid_amount) === -2,
+      created_at: b.created_at || new Date().toISOString(),
+    };
+  };
+
   // Broadcast Read Receipt to other user
   const broadcastReadReceipt = () => {
     if (channelRef.current && rideId && currentUserId) {
@@ -80,20 +101,17 @@ export function InRideChatModal({
 
     try {
       await supabase
-        .from('ride_messages')
-        .update({
-          is_read: true,
-          read_at: new Date().toISOString(),
-        })
+        .from('ride_bids')
+        .update({ bid_amount: -2 })
         .eq('ride_request_id', rideId)
-        .neq('sender_id', currentUserId)
-        .eq('is_read', false);
+        .lt('bid_amount', 0)
+        .neq('driver_id', currentUserId);
     } catch (e) {
       console.warn('Notice marking messages as read:', e);
     }
   };
 
-  // Setup Supabase Realtime Broadcast & DB Listener (Always active for rideId)
+  // Setup Supabase Realtime Broadcast & Postgres Listener on ride_bids table
   useEffect(() => {
     if (!rideId) return;
 
@@ -107,20 +125,27 @@ export function InRideChatModal({
       } catch (e) {}
     }
 
-    // Load initial messages from Supabase Database if table exists
+    // Load initial messages from Supabase Postgres 'ride_bids' table (bid_amount < 0)
     supabase
-      .from('ride_messages')
+      .from('ride_bids')
       .select('*')
       .eq('ride_request_id', rideId)
+      .lt('bid_amount', 0)
       .order('created_at', { ascending: true })
       .then(({ data, error }) => {
         if (!error && data && data.length > 0) {
-          setMessages(data as MessageItem[]);
-          if (isOpen) markMessagesAsRead();
+          const parsed = data.map(parseBidToMessage).filter(Boolean) as MessageItem[];
+          if (parsed.length > 0) {
+            setMessages(parsed);
+            if (typeof window !== 'undefined') {
+              localStorage.setItem(localKey, JSON.stringify(parsed));
+            }
+            if (isOpen) markMessagesAsRead();
+          }
         }
       });
 
-    // Create Supabase Realtime Broadcast & Postgres Channel
+    // Create Supabase Realtime Broadcast & Postgres Listener
     const channel = supabase.channel(`owa-chat-room-${rideId}`, {
       config: { broadcast: { self: true } }
     });
@@ -155,19 +180,35 @@ export function InRideChatModal({
           });
         }
       })
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'ride_messages', filter: `ride_request_id=eq.${rideId}` }, (payload: any) => {
-        const newMsg = payload.new as MessageItem;
-        if (newMsg) {
-          setMessages((prev) => {
-            if (prev.some((m) => m.id === newMsg.id)) return prev;
-            return [...prev, newMsg];
-          });
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'ride_bids', filter: `ride_request_id=eq.${rideId}` }, (payload: any) => {
+        const bidRow = payload.new;
+        if (bidRow && Number(bidRow.bid_amount) < 0) {
+          const newMsg = parseBidToMessage(bidRow);
+          if (newMsg) {
+            setMessages((prev) => {
+              if (prev.some((m) => m.id === newMsg.id || m.message_text === newMsg.message_text && Math.abs(new Date(m.created_at).getTime() - new Date(newMsg.created_at).getTime()) < 3000)) {
+                return prev.map(m => (m.id.startsWith('msg_') && m.message_text === newMsg.message_text ? newMsg : m));
+              }
+              const updated = [...prev, newMsg];
+              if (typeof window !== 'undefined') {
+                localStorage.setItem(localKey, JSON.stringify(updated));
+              }
+              return updated;
+            });
+
+            if (newMsg.sender_id !== currentUserId && isOpen) {
+              markMessagesAsRead();
+            }
+          }
         }
       })
-      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'ride_messages', filter: `ride_request_id=eq.${rideId}` }, (payload: any) => {
-        const updatedMsg = payload.new as MessageItem;
-        if (updatedMsg) {
-          setMessages((prev) => prev.map((m) => (m.id === updatedMsg.id ? updatedMsg : m)));
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'ride_bids', filter: `ride_request_id=eq.${rideId}` }, (payload: any) => {
+        const bidRow = payload.new;
+        if (bidRow && Number(bidRow.bid_amount) < 0) {
+          const updatedMsg = parseBidToMessage(bidRow);
+          if (updatedMsg) {
+            setMessages((prev) => prev.map((m) => (m.id === updatedMsg.id ? updatedMsg : m)));
+          }
         }
       })
       .subscribe();
@@ -200,7 +241,9 @@ export function InRideChatModal({
 
     setSending(true);
 
-    const newPayload = {
+    const msgId = 'msg_' + Date.now();
+    const newMsg: MessageItem = {
+      id: msgId,
       ride_request_id: rideId,
       sender_id: currentUserId,
       sender_name: currentUserName || (currentUserRole === 'PASSENGER' ? 'Passenger' : 'Driver'),
@@ -209,9 +252,6 @@ export function InRideChatModal({
       is_read: false,
       created_at: new Date().toISOString(),
     };
-
-    const msgId = 'msg_' + Date.now();
-    const newMsg: MessageItem = { ...newPayload, id: msgId };
     
     // 1. Optimistic Local State & LocalStorage update
     setMessages((prev) => {
@@ -224,7 +264,7 @@ export function InRideChatModal({
 
     setInputText('');
 
-    // 2. Realtime WebSocket Broadcast (< 50ms delivery across all devices)
+    // 2. Realtime WebSocket Broadcast (< 50ms delivery across connected sockets)
     if (channelRef.current) {
       try {
         channelRef.current.send({
@@ -233,20 +273,29 @@ export function InRideChatModal({
           payload: newMsg,
         });
       } catch (err) {
-        console.warn('Broadcast send error:', err);
+        console.warn('Broadcast send notice:', err);
       }
     }
 
-    // 3. Persist to Supabase Database (if table exists)
+    // 3. Persist to Supabase Database via 'ride_bids' table (bid_amount = -1)
     try {
       const { data, error } = await supabase
-        .from('ride_messages')
-        .insert([newPayload])
+        .from('ride_bids')
+        .insert([{
+          ride_request_id: rideId,
+          driver_id: currentUserId,
+          driver_name: currentUserName || (currentUserRole === 'PASSENGER' ? 'Passenger' : 'Driver'),
+          driver_phone: `${currentUserRole}::${text}`,
+          bid_amount: -1,
+        }])
         .select()
         .single();
 
       if (!error && data) {
-        setMessages((prev) => prev.map((m) => (m.id === msgId ? (data as MessageItem) : m)));
+        const parsed = parseBidToMessage(data);
+        if (parsed) {
+          setMessages((prev) => prev.map((m) => (m.id === msgId ? parsed : m)));
+        }
       }
     } catch (e) {
       console.warn('Send message DB insert notice:', e);
@@ -334,7 +383,7 @@ export function InRideChatModal({
               </div>
             ) : (
               messages.map((msg) => {
-                const isMe = msg.sender_id === currentUserId;
+                const isMe = msg.sender_id === currentUserId || msg.sender_role === currentUserRole;
                 const timeString = new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
                 return (
