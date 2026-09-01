@@ -403,7 +403,7 @@ export default function MyRides() {
                       <div className="space-y-4">
                         <div className="flex items-center gap-4 bg-emerald-50 p-4 rounded-2xl border border-emerald-200">
                           <div className="w-14 h-14 bg-emerald-600 text-white rounded-full flex items-center justify-center flex-shrink-0 font-black text-xl shadow-md uppercase">
-                            {booking.passengerName.charAt(0)}
+                            {(booking.passengerName || 'Passenger').charAt(0)}
                           </div>
                           <div className="flex-1">
                             <h3 className="font-bold text-slate-900 text-base">{booking.passengerName}</h3>
@@ -460,7 +460,7 @@ export default function MyRides() {
                                 <img src={booking.driverAvatar} alt={realDriverName} className="w-14 h-14 rounded-full object-cover shadow-md border-2 border-emerald-500" />
                               ) : (
                                 <div className="w-14 h-14 bg-emerald-600 text-white rounded-full flex items-center justify-center flex-shrink-0 font-black text-xl shadow-md uppercase">
-                                  {realDriverName.charAt(0)}
+                                  {(realDriverName || 'Driver').charAt(0)}
                                 </div>
                               )}
                               <div className="flex-1">
