@@ -1,8 +1,9 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
-import { Navigation, Clock, Car, ShieldCheck, MapPin, Phone } from 'lucide-react';
+import { Navigation, Clock, Car, ShieldCheck, MapPin, Phone, MessageSquare } from 'lucide-react';
 import { supabase } from '../lib/supabase';
+import { InRideChatModal } from './InRideChatModal';
 
 interface PassengerTrackingMapProps {
   driverId: string;
@@ -15,6 +16,8 @@ interface PassengerTrackingMapProps {
   pickupLng?: number;
   dropoffLat?: number;
   dropoffLng?: number;
+  rideId?: string;
+  passengerId?: string;
 }
 
 export function PassengerTrackingMap({
@@ -28,11 +31,17 @@ export function PassengerTrackingMap({
   pickupLng,
   dropoffLat,
   dropoffLng,
+  rideId,
+  passengerId,
 }: PassengerTrackingMapProps) {
   const mapRef = useRef<HTMLDivElement>(null);
   const [driverPos, setDriverPos] = useState<{ lat: number; lng: number } | null>(null);
   const [liveEta, setLiveEta] = useState<string>('Calculating ETA...');
   const [liveDistance, setLiveDistance] = useState<string | null>(null);
+
+  // Chat State
+  const [isChatOpen, setIsChatOpen] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
 
   const googleMapRef = useRef<any>(null);
   const driverMarkerRef = useRef<any>(null);
@@ -44,6 +53,51 @@ export function PassengerTrackingMap({
   const targetAddress = isPickupPhase ? pickupAddress : (dropoffAddress || 'Destination');
   const targetLat = isPickupPhase ? pickupLat : dropoffLat;
   const targetLng = isPickupPhase ? pickupLng : dropoffLng;
+
+  // Unread badge counter logic
+  useEffect(() => {
+    if (!rideId || !passengerId) return;
+
+    const fetchUnread = async () => {
+      const { count } = await supabase
+        .from('ride_messages')
+        .select('*', { count: 'exact', head: true })
+        .eq('ride_request_id', rideId)
+        .neq('sender_id', passengerId)
+        .eq('is_read', false);
+      
+      setUnreadCount(count || 0);
+    };
+
+    fetchUnread();
+
+    const channel = supabase
+      .channel(`passenger-tracking-unread-${rideId}`)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'ride_messages',
+          filter: `ride_request_id=eq.${rideId}`,
+        },
+        () => {
+          fetchUnread();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [rideId, passengerId, isChatOpen]);
+
+  // Reset unread count when chat opens
+  useEffect(() => {
+    if (isChatOpen) {
+      setUnreadCount(0);
+    }
+  }, [isChatOpen]);
 
   // 1. Initial Fetch & Supabase Realtime Subscription to driver_locations
   useEffect(() => {
@@ -245,11 +299,11 @@ export function PassengerTrackingMap({
     <div className="space-y-4 font-sans">
       
       {/* Live ETA Header Card */}
-      <div className={`p-5 rounded-3xl shadow-lg flex items-center justify-between text-white ${
+      <div className={`p-5 rounded-3xl shadow-lg flex flex-col md:flex-row md:items-center justify-between text-white gap-4 ${
         isPickupPhase ? 'bg-gradient-to-r from-blue-600 to-indigo-600' : 'bg-gradient-to-r from-emerald-600 to-teal-600'
       }`}>
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center">
+          <div className="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center shrink-0">
             <Car className="w-5 h-5 text-white" />
           </div>
           <div>
@@ -263,7 +317,23 @@ export function PassengerTrackingMap({
           </div>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 flex-wrap">
+          
+          {/* Chat Button with Red Unread Counter Badge */}
+          {rideId && passengerId && (
+            <button
+              onClick={() => setIsChatOpen(true)}
+              className="relative px-3.5 py-2.5 bg-white/20 hover:bg-white/30 text-white font-extrabold text-xs rounded-xl shadow-md transition-all flex items-center gap-1.5 backdrop-blur-sm border border-white/20"
+            >
+              <MessageSquare className="w-4 h-4 text-white" /> Chat Driver
+              {unreadCount > 0 && (
+                <span className="absolute -top-1.5 -right-1.5 w-5 h-5 bg-red-500 text-white text-[10px] font-black rounded-full flex items-center justify-center animate-bounce shadow-md">
+                  {unreadCount}
+                </span>
+              )}
+            </button>
+          )}
+
           {driverPhone && (
             <a 
               href={`tel:${driverPhone}`}
@@ -288,6 +358,21 @@ export function PassengerTrackingMap({
       <div className="relative w-full h-[350px] rounded-3xl overflow-hidden shadow-md border border-slate-200 bg-slate-100">
         <div ref={mapRef} className="w-full h-full" />
       </div>
+
+      {/* Realtime In-Ride Chat Drawer Modal */}
+      {rideId && passengerId && (
+        <InRideChatModal
+          isOpen={isChatOpen}
+          onClose={() => setIsChatOpen(false)}
+          rideId={rideId}
+          currentUserId={passengerId}
+          currentUserName="Passenger"
+          currentUserRole="PASSENGER"
+          recipientName={driverName}
+          recipientPhone={driverPhone}
+          rideStatus={status}
+        />
+      )}
 
     </div>
   );

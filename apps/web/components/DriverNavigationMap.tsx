@@ -1,8 +1,9 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
-import { Navigation, AlertCircle, CheckCircle, MapPin, Phone, Car, ExternalLink, PlayCircle } from 'lucide-react';
+import { Navigation, AlertCircle, CheckCircle, MapPin, Phone, Car, ExternalLink, PlayCircle, MessageSquare } from 'lucide-react';
 import { supabase } from '../lib/supabase';
+import { InRideChatModal } from './InRideChatModal';
 
 interface DriverNavigationMapProps {
   driverId: string;
@@ -42,6 +43,10 @@ export function DriverNavigationMap({
   const [routeInfo, setRouteInfo] = useState<{ distance: string; duration: string } | null>(null);
   const [actionLoading, setActionLoading] = useState(false);
 
+  // Chat State
+  const [isChatOpen, setIsChatOpen] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
+
   const watchIdRef = useRef<number | null>(null);
   const lastSentRef = useRef<number>(0);
   const googleMapRef = useRef<any>(null);
@@ -58,6 +63,51 @@ export function DriverNavigationMap({
   const googleMapsNavUrl = (targetLat && targetLng)
     ? `https://www.google.com/maps/dir/?api=1&destination=${targetLat},${targetLng}&travelmode=driving`
     : `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(targetAddress)}&travelmode=driving`;
+
+  // Fetch unread messages & subscribe for badge counter
+  useEffect(() => {
+    if (!rideId || !driverId) return;
+
+    const fetchUnread = async () => {
+      const { count } = await supabase
+        .from('ride_messages')
+        .select('*', { count: 'exact', head: true })
+        .eq('ride_request_id', rideId)
+        .neq('sender_id', driverId)
+        .eq('is_read', false);
+      
+      setUnreadCount(count || 0);
+    };
+
+    fetchUnread();
+
+    const channel = supabase
+      .channel(`driver-nav-unread-${rideId}`)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'ride_messages',
+          filter: `ride_request_id=eq.${rideId}`,
+        },
+        () => {
+          fetchUnread();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [rideId, driverId, isChatOpen]);
+
+  // Reset unread count when chat opens
+  useEffect(() => {
+    if (isChatOpen) {
+      setUnreadCount(0);
+    }
+  }, [isChatOpen]);
 
   // 1. Setup Geolocation Tracking & Throttled Database Broadcast (3.5s throttle)
   useEffect(() => {
@@ -364,7 +414,7 @@ export function DriverNavigationMap({
             </p>
           </div>
 
-          {/* External Google Maps Deep Link & Direct Call Passenger */}
+          {/* External Google Maps Deep Link & Direct Call Passenger & Real-Time WhatsApp-Style Chat Button */}
           <div className="flex flex-wrap items-center gap-2.5">
             <a 
               href={googleMapsNavUrl}
@@ -374,6 +424,20 @@ export function DriverNavigationMap({
             >
               <ExternalLink className="w-4 h-4" /> Navigate in Google Maps
             </a>
+
+            {/* Chat Button with Red Unread Counter Badge */}
+            <button
+              onClick={() => setIsChatOpen(true)}
+              className="relative px-3.5 py-2.5 bg-blue-600 hover:bg-blue-500 text-white font-bold rounded-xl text-xs flex items-center gap-1.5 shadow-md transition-all"
+            >
+              <MessageSquare className="w-4 h-4" />
+              <span>Chat Passenger</span>
+              {unreadCount > 0 && (
+                <span className="absolute -top-1.5 -right-1.5 w-5 h-5 bg-red-500 text-white text-[10px] font-black rounded-full flex items-center justify-center animate-bounce shadow-md">
+                  {unreadCount}
+                </span>
+              )}
+            </button>
 
             {dialPassengerPhone ? (
               <a 
@@ -425,6 +489,19 @@ export function DriverNavigationMap({
       <div className="relative w-full h-[380px] rounded-3xl overflow-hidden shadow-md border border-slate-200 bg-slate-100">
         <div ref={mapRef} className="w-full h-full" />
       </div>
+
+      {/* Realtime In-Ride Chat Drawer Modal */}
+      <InRideChatModal
+        isOpen={isChatOpen}
+        onClose={() => setIsChatOpen(false)}
+        rideId={rideId}
+        currentUserId={driverId}
+        currentUserName="Driver"
+        currentUserRole="DRIVER"
+        recipientName={passengerName}
+        recipientPhone={dialPassengerPhone}
+        rideStatus={status}
+      />
 
     </div>
   );

@@ -83,13 +83,29 @@ CREATE TABLE IF NOT EXISTS public.driver_applications (
 
 ALTER TABLE public.driver_applications DROP CONSTRAINT IF EXISTS driver_applications_user_id_fkey;
 
--- 5. Enable Row Level Security (RLS)
+-- 5. Create ride_messages table for In-Ride WhatsApp-Style Chat (Passenger ↔ Driver)
+CREATE TABLE IF NOT EXISTS public.ride_messages (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    ride_request_id UUID REFERENCES public.ride_requests(id) ON DELETE CASCADE,
+    sender_id UUID NOT NULL,
+    sender_name TEXT NOT NULL,
+    sender_role TEXT NOT NULL DEFAULT 'PASSENGER', -- 'PASSENGER' or 'DRIVER'
+    message_text TEXT NOT NULL,
+    is_read BOOLEAN NOT NULL DEFAULT false,
+    read_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+ALTER TABLE public.ride_messages DROP CONSTRAINT IF EXISTS ride_messages_ride_request_id_fkey;
+
+-- 6. Enable Row Level Security (RLS)
 ALTER TABLE public.ride_requests ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.ride_bids ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.driver_locations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.driver_applications ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.ride_messages ENABLE ROW LEVEL SECURITY;
 
--- 6. Create RLS Policies for real-time access
+-- 7. Create RLS Policies for real-time access
 DROP POLICY IF EXISTS "Allow read ride_requests" ON public.ride_requests;
 CREATE POLICY "Allow read ride_requests" ON public.ride_requests FOR SELECT USING (true);
 
@@ -122,7 +138,17 @@ CREATE POLICY "Allow insert driver_applications" ON public.driver_applications F
 DROP POLICY IF EXISTS "Allow update driver_applications" ON public.driver_applications;
 CREATE POLICY "Allow update driver_applications" ON public.driver_applications FOR UPDATE USING (true);
 
--- 7. Enable Supabase Realtime for ride_requests, ride_bids, driver_locations, and driver_applications
+-- Ride Messages RLS: Broad SELECT, INSERT, UPDATE for active in-ride chat
+DROP POLICY IF EXISTS "Allow read ride_messages" ON public.ride_messages;
+CREATE POLICY "Allow read ride_messages" ON public.ride_messages FOR SELECT USING (true);
+
+DROP POLICY IF EXISTS "Allow insert ride_messages" ON public.ride_messages;
+CREATE POLICY "Allow insert ride_messages" ON public.ride_messages FOR INSERT WITH CHECK (true);
+
+DROP POLICY IF EXISTS "Allow update ride_messages" ON public.ride_messages;
+CREATE POLICY "Allow update ride_messages" ON public.ride_messages FOR UPDATE USING (true);
+
+-- 8. Enable Supabase Realtime for ride_requests, ride_bids, driver_locations, driver_applications, and ride_messages
 DO $$
 BEGIN
   IF NOT EXISTS (
@@ -151,5 +177,12 @@ BEGIN
     WHERE pubname = 'supabase_realtime' AND tablename = 'driver_applications'
   ) THEN
     ALTER PUBLICATION supabase_realtime ADD TABLE public.driver_applications;
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_publication_tables 
+    WHERE pubname = 'supabase_realtime' AND tablename = 'ride_messages'
+  ) THEN
+    ALTER PUBLICATION supabase_realtime ADD TABLE public.ride_messages;
   END IF;
 END $$;

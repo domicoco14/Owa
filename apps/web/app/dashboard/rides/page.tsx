@@ -360,6 +360,8 @@ export default function MyRides() {
                           pickupLng={booking.pickupLng}
                           dropoffLat={booking.dropoffLat}
                           dropoffLng={booking.dropoffLng}
+                          rideId={booking.id}
+                          passengerId={userId || booking.passengerId}
                         />
                       )
                     )}
