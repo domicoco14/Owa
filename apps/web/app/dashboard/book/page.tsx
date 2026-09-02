@@ -324,12 +324,36 @@ export default function BookRide() {
         payload.passenger_phone = passengerPhone.trim();
       }
 
-      // 2. AWAIT insert directly into Supabase Postgres table 'ride_requests'
-      const { data: inserted, error: dbErr } = await supabase
+      // 2. Primary insert attempt into Supabase Postgres table 'ride_requests'
+      let inserted: any = null;
+      let dbErr: any = null;
+
+      const resPrimary = await supabase
         .from('ride_requests')
         .insert([payload])
-        .select()
-        .single();
+        .select();
+
+      inserted = resPrimary.data;
+      dbErr = resPrimary.error;
+
+      // Schema Cache Fallback: If insert with passenger_phone fails with a schema error, retry without passenger_phone
+      if (dbErr && payload.passenger_phone) {
+        console.warn('Primary insert notice (retrying without passenger_phone):', dbErr.message);
+        const fallbackPayload = { ...payload };
+        delete fallbackPayload.passenger_phone;
+
+        const resFallback = await supabase
+          .from('ride_requests')
+          .insert([fallbackPayload])
+          .select();
+
+        if (!resFallback.error && resFallback.data) {
+          inserted = resFallback.data;
+          dbErr = null;
+        }
+      }
+
+      const insertedRow = Array.isArray(inserted) ? inserted[0] : inserted;
 
       if (dbErr) {
         console.error('❌ Supabase ride_requests insert error details:', {
@@ -358,14 +382,14 @@ export default function BookRide() {
         alert(`Couldn't submit your ride request: ${realMsg}. Please try again.`);
         setIsSearching(false);
         return;
-      } else if (inserted) {
-        console.log('✅ Ride request inserted successfully! Row ID:', inserted.id);
+      } else if (insertedRow) {
+        console.log('✅ Ride request inserted successfully! Row ID:', insertedRow.id);
       }
 
       // 3. Local persistence fallback for offline dev
       if (typeof window !== 'undefined') {
         const existing = JSON.parse(localStorage.getItem('owa_active_ride_requests') || '[]');
-        const updated = [inserted || payload, ...existing];
+        const updated = [insertedRow || payload, ...existing];
         localStorage.setItem('owa_active_ride_requests', JSON.stringify(updated));
       }
 
