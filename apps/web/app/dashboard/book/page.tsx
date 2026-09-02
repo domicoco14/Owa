@@ -321,10 +321,24 @@ export default function BookRide() {
         .single();
 
       if (dbErr) {
-        console.error('Supabase ride_requests insert error:', dbErr.message);
-        alert('Session expired — please log in again.');
+        console.error('Supabase ride_requests insert error:', dbErr);
+
+        const isAuthError = 
+          dbErr.code === 'PGRST301' || 
+          dbErr.message?.toLowerCase().includes('jwt') || 
+          dbErr.message?.toLowerCase().includes('session') || 
+          dbErr.message?.toLowerCase().includes('unauthorized') ||
+          (dbErr as any).status === 401;
+
+        if (isAuthError) {
+          alert('Session expired — please log in again.');
+          setIsSearching(false);
+          router.push('/auth');
+          return;
+        }
+
+        alert(`Couldn't submit your ride request: ${dbErr.message || 'Database error'}. Please try again.`);
         setIsSearching(false);
-        router.push('/auth');
         return;
       } else if (inserted) {
         console.log('✅ Ride request inserted successfully! Row ID:', inserted.id);
