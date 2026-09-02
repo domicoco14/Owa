@@ -299,19 +299,30 @@ export default function BookRide() {
         localCache.phone || 
         '';
 
+      // Sanitize all values before constructing payload to prevent PostgREST 400 Bad Request
+      const cleanUserId = isUuid(realUserId) ? realUserId : null;
+      const cleanPickupLat = typeof pLat === 'number' && !isNaN(pLat) ? pLat : null;
+      const cleanPickupLng = typeof pLng === 'number' && !isNaN(pLng) ? pLng : null;
+      const cleanDropoffLat = typeof dLat === 'number' && !isNaN(dLat) ? dLat : null;
+      const cleanDropoffLng = typeof dLng === 'number' && !isNaN(dLng) ? dLng : null;
+      const cleanFare = typeof finalFare === 'number' && !isNaN(finalFare) && finalFare > 0 ? finalFare : 2500;
+
       const payload: any = {
-        passenger_id: realUserId,
-        passenger_name: passengerName,
-        passenger_phone: passengerPhone,
+        passenger_id: cleanUserId,
+        passenger_name: passengerName || 'Passenger',
         pickup_address: pAddress,
         dropoff_address: dAddress,
-        pickup_lat: pLat,
-        pickup_lng: pLng,
-        dropoff_lat: dLat,
-        dropoff_lng: dLng,
-        offered_fare: finalFare,
+        pickup_lat: cleanPickupLat,
+        pickup_lng: cleanPickupLng,
+        dropoff_lat: cleanDropoffLat,
+        dropoff_lng: cleanDropoffLng,
+        offered_fare: cleanFare,
         status: 'SEARCHING',
       };
+
+      if (passengerPhone && passengerPhone.trim() !== '') {
+        payload.passenger_phone = passengerPhone.trim();
+      }
 
       // 2. AWAIT insert directly into Supabase Postgres table 'ride_requests'
       const { data: inserted, error: dbErr } = await supabase
@@ -321,7 +332,13 @@ export default function BookRide() {
         .single();
 
       if (dbErr) {
-        console.error('Supabase ride_requests insert error:', dbErr);
+        console.error('❌ Supabase ride_requests insert error details:', {
+          message: dbErr.message,
+          code: dbErr.code,
+          details: dbErr.details,
+          hint: dbErr.hint,
+          status: (dbErr as any).status,
+        });
 
         const isAuthError = 
           dbErr.code === 'PGRST301' || 
@@ -337,7 +354,8 @@ export default function BookRide() {
           return;
         }
 
-        alert(`Couldn't submit your ride request: ${dbErr.message || 'Database error'}. Please try again.`);
+        const realMsg = dbErr.message || dbErr.details || dbErr.hint || 'Database insert failed (400 Bad Request)';
+        alert(`Couldn't submit your ride request: ${realMsg}. Please try again.`);
         setIsSearching(false);
         return;
       } else if (inserted) {
