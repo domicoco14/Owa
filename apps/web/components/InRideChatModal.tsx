@@ -145,8 +145,8 @@ export function InRideChatModal({
         }
       });
 
-    // Create Supabase Realtime Broadcast & Postgres Listener
-    const channel = supabase.channel(`owa-chat-room-${rideId}`, {
+    // Create Supabase Realtime Broadcast & Postgres Listener (Unique Modal Channel)
+    const channel = supabase.channel(`owa-chat-modal-${rideId}`, {
       config: { broadcast: { self: true } }
     });
 

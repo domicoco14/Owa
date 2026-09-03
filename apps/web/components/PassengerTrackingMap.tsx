@@ -71,7 +71,7 @@ export function PassengerTrackingMap({
 
     fetchUnread();
 
-    const channel = supabase.channel(`owa-chat-room-${rideId}`);
+    const channel = supabase.channel(`owa-passenger-track-${rideId}`);
 
     channel
       .on('broadcast', { event: 'chat_message' }, (payload: any) => {
