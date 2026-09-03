@@ -322,7 +322,7 @@ export default function MyRides() {
                       : (isInProgress ? 'Trip In-Progress to Destination' : (isAccepted ? 'Driver Accepted & On The Way' : 'Searching for Nearby Drivers...'))}
                   </div>
                   <div className="bg-white/20 px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider backdrop-blur-sm">
-                    ₦{(booking.fareAmount || 5000).toLocaleString()}
+                    ₦{(Number(booking?.fareAmount) || 2500).toLocaleString()}
                   </div>
                 </div>
 
@@ -419,7 +419,7 @@ export default function MyRides() {
                         <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100 flex items-center justify-between">
                           <div>
                             <div className="text-xs font-bold text-slate-400 uppercase">Agreed Fare</div>
-                            <div className="text-xl font-black text-slate-900 mt-0.5">₦{(booking.fareAmount || 5000).toLocaleString()}</div>
+                            <div className="text-xl font-black text-slate-900 mt-0.5">₦{(Number(booking?.fareAmount) || 2500).toLocaleString()}</div>
                           </div>
                           <Link href="/dashboard/drive" className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-xs shadow-md">
                             Go to Command Center
@@ -436,16 +436,16 @@ export default function MyRides() {
                               <AlertCircle className="w-4 h-4 text-blue-600" /> Incoming Driver Counter Offers
                             </h4>
                             {booking.counterBids.map((bid: any) => (
-                              <div key={bid.id} className="p-4 bg-blue-50 border border-blue-200 rounded-2xl flex items-center justify-between">
+                              <div key={bid?.id || Math.random()} className="p-4 bg-blue-50 border border-blue-200 rounded-2xl flex items-center justify-between">
                                 <div>
-                                  <span className="font-bold text-slate-900 text-sm block">{bid.driverName}</span>
-                                  <span className="text-xs font-semibold text-blue-700">Counter Price: ₦{bid.counterPrice.toLocaleString()}</span>
+                                  <span className="font-bold text-slate-900 text-sm block">{bid?.driverName || 'Driver'}</span>
+                                  <span className="text-xs font-semibold text-blue-700">Counter Price: ₦{(Number(bid?.counterPrice) || 0).toLocaleString()}</span>
                                 </div>
                                 <button
                                   onClick={() => handleAcceptDriverBid(booking.id, bid)}
                                   className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-xs flex items-center gap-1 shadow-md"
                                 >
-                                  <Check className="w-3.5 h-3.5" /> Accept ₦{bid.counterPrice.toLocaleString()}
+                                  <Check className="w-3.5 h-3.5" /> Accept ₦{(Number(bid?.counterPrice) || 0).toLocaleString()}
                                 </button>
                               </div>
                             ))}
