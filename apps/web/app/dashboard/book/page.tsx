@@ -324,36 +324,36 @@ export default function BookRide() {
         payload.passenger_phone = passengerPhone.trim();
       }
 
-      // 2. Primary insert attempt into Supabase Postgres table 'ride_requests'
-      let inserted: any = null;
+      // 2. Insert attempt into Supabase Postgres table 'ride_requests'
+      let insertedRow: any = null;
       let dbErr: any = null;
 
-      const resPrimary = await supabase
+      // ATTEMPT 1: Clean insert with passenger_phone
+      const res1 = await supabase
         .from('ride_requests')
-        .insert([payload])
-        .select();
+        .insert([payload]);
 
-      inserted = resPrimary.data;
-      dbErr = resPrimary.error;
-
-      // Schema Cache Fallback: If insert with passenger_phone fails with a schema error, retry without passenger_phone
-      if (dbErr && payload.passenger_phone) {
-        console.warn('Primary insert notice (retrying without passenger_phone):', dbErr.message);
-        const fallbackPayload = { ...payload };
-        delete fallbackPayload.passenger_phone;
-
-        const resFallback = await supabase
-          .from('ride_requests')
-          .insert([fallbackPayload])
-          .select();
-
-        if (!resFallback.error && resFallback.data) {
-          inserted = resFallback.data;
-          dbErr = null;
+      if (res1.error) {
+        // ATTEMPT 2: Fallback insert without passenger_phone (in case of PostgREST schema cache delay)
+        if (payload.passenger_phone) {
+          const fallbackPayload = { ...payload };
+          delete fallbackPayload.passenger_phone;
+          const res2 = await supabase
+            .from('ride_requests')
+            .insert([fallbackPayload]);
+          
+          if (!res2.error) {
+            dbErr = null;
+            insertedRow = fallbackPayload;
+          } else {
+            dbErr = res2.error;
+          }
+        } else {
+          dbErr = res1.error;
         }
+      } else {
+        insertedRow = payload;
       }
-
-      const insertedRow = Array.isArray(inserted) ? inserted[0] : inserted;
 
       if (dbErr) {
         console.error('❌ Supabase ride_requests insert error details:', {
@@ -378,18 +378,21 @@ export default function BookRide() {
           return;
         }
 
-        const realMsg = dbErr.message || dbErr.details || dbErr.hint || 'Database insert failed (400 Bad Request)';
+        const realMsg = dbErr.message || dbErr.details || dbErr.hint || 'Database insert failed';
         alert(`Couldn't submit your ride request: ${realMsg}. Please try again.`);
         setIsSearching(false);
         return;
-      } else if (insertedRow) {
-        console.log('✅ Ride request inserted successfully! Row ID:', insertedRow.id);
       }
 
-      // 3. Local persistence fallback for offline dev
+      // 3. Local persistence fallback for offline dev & instant UI rendering
       if (typeof window !== 'undefined') {
+        const rideObject = {
+          id: insertedRow?.id || 'ride_' + Date.now(),
+          ...payload,
+          created_at: new Date().toISOString()
+        };
         const existing = JSON.parse(localStorage.getItem('owa_active_ride_requests') || '[]');
-        const updated = [insertedRow || payload, ...existing];
+        const updated = [rideObject, ...existing];
         localStorage.setItem('owa_active_ride_requests', JSON.stringify(updated));
       }
 
