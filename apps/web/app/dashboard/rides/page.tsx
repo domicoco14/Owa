@@ -41,6 +41,9 @@ export default function MyRides() {
 
       let dbRequests: any[] = [];
 
+      const storedActive = typeof window !== 'undefined' ? JSON.parse(localStorage.getItem('owa_active_ride_requests') || '[]') : [];
+      const storedIds = Array.isArray(storedActive) ? storedActive.map((r: any) => r.id).filter((id: any) => typeof id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) : [];
+
       if (activeMode === 'DRIVER') {
         // DRIVER MODE: Query accepted AND in-progress rides where this user is the driver
         const { data } = await supabase
@@ -52,10 +55,13 @@ export default function MyRides() {
         dbRequests = data || [];
       } else {
         // PASSENGER MODE: Query searching, accepted, and in-progress rides requested by this passenger
-        const { data } = await supabase
-          .from('ride_requests')
-          .select('*')
-          .eq('passenger_id', realUserId)
+        let query = supabase.from('ride_requests').select('*');
+        if (storedIds.length > 0) {
+          query = query.or(`passenger_id.eq.${realUserId},id.in.(${storedIds.join(',')})`);
+        } else {
+          query = query.eq('passenger_id', realUserId);
+        }
+        const { data } = await query
           .in('status', ['SEARCHING', 'ACCEPTED', 'IN_PROGRESS'])
           .order('created_at', { ascending: false });
         dbRequests = data || [];

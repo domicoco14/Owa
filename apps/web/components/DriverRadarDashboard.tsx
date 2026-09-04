@@ -131,8 +131,11 @@ export function DriverRadarDashboard({ userProfile }: { userProfile?: any }) {
     setTotalEarnings((prev) => prev + agreedFare);
   };
 
+  const [sentBids, setSentBids] = useState<Record<string, number>>({});
+
   const handleCounterOffer = async (reqId: string, counterAmount: number) => {
     setCounterSentId(reqId);
+    setSentBids(prev => ({ ...prev, [reqId]: counterAmount }));
 
     try {
       const { data: { user } } = await supabase.auth.getUser();
@@ -162,10 +165,6 @@ export function DriverRadarDashboard({ userProfile }: { userProfile?: any }) {
     }
 
     setBiddedRequestIds((prev) => [...prev, reqId]);
-
-    setTimeout(() => {
-      setCounterSentId(null);
-    }, 500);
   };
 
   // Helper to generate a Real Test Request if database is empty
@@ -357,29 +356,45 @@ export function DriverRadarDashboard({ userProfile }: { userProfile?: any }) {
                   </div>
                 </div>
 
+                {/* Counter Bid Status Banner */}
+                {sentBids[req.id] && (
+                  <div className="bg-blue-50 border border-blue-200 rounded-2xl p-3 flex items-center justify-between text-xs font-bold text-blue-700">
+                    <span className="flex items-center gap-1.5">
+                      <Check className="w-4 h-4 text-blue-600" /> Counter Offer Sent: ₦{sentBids[req.id].toLocaleString()}
+                    </span>
+                    <span className="text-[11px] text-blue-500 font-medium">Waiting for Passenger...</span>
+                  </div>
+                )}
+
                 {/* Bidding Action Buttons */}
                 <div className="grid grid-cols-3 gap-2 pt-1">
                   <button
                     onClick={() => handleAccept(req)}
                     className="col-span-1 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-black rounded-xl text-xs transition-colors shadow-md flex items-center justify-center gap-1"
                   >
-                    <Check className="w-4 h-4" /> Accept
+                    <Check className="w-4 h-4" /> Accept ₦{(req.offeredFare || req.estimatedFare || 5000).toLocaleString()}
                   </button>
 
                   <button
                     onClick={() => handleCounterOffer(req.id, (req.offeredFare || req.estimatedFare || 5000) + 800)}
-                    disabled={counterSentId === req.id}
-                    className="col-span-1 py-3 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-xl text-xs transition-colors"
+                    className={`col-span-1 py-3 font-bold rounded-xl text-xs transition-colors ${
+                      sentBids[req.id] === (req.offeredFare || req.estimatedFare || 5000) + 800
+                        ? 'bg-blue-700 text-white shadow-inner'
+                        : 'bg-slate-900 hover:bg-slate-800 text-white'
+                    }`}
                   >
-                    +₦800 Counter
+                    {sentBids[req.id] === (req.offeredFare || req.estimatedFare || 5000) + 800 ? '✓ Sent +₦800' : '+₦800 Counter'}
                   </button>
 
                   <button
                     onClick={() => handleCounterOffer(req.id, (req.offeredFare || req.estimatedFare || 5000) + 1500)}
-                    disabled={counterSentId === req.id}
-                    className="col-span-1 py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-xs transition-colors"
+                    className={`col-span-1 py-3 font-bold rounded-xl text-xs transition-colors ${
+                      sentBids[req.id] === (req.offeredFare || req.estimatedFare || 5000) + 1500
+                        ? 'bg-blue-700 text-white shadow-inner'
+                        : 'bg-blue-600 hover:bg-blue-700 text-white'
+                    }`}
                   >
-                    +₦1.5k Counter
+                    {sentBids[req.id] === (req.offeredFare || req.estimatedFare || 5000) + 1500 ? '✓ Sent +₦1.5k' : '+₦1.5k Counter'}
                   </button>
                 </div>
               </motion.div>
