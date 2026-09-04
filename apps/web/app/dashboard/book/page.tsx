@@ -319,28 +319,43 @@ export default function BookRide() {
       let insertedRow: any = null;
       let dbErr: any = null;
 
-      // ATTEMPT 1: Clean insert with passenger_phone
+      // ATTEMPT 1: Full insert with passenger_phone
       const res1 = await supabase
         .from('ride_requests')
         .insert(payload);
 
       if (res1.error) {
-        // ATTEMPT 2: Fallback insert without passenger_phone (in case of PostgREST schema cache delay)
-        if (payload.passenger_phone) {
-          const fallbackPayload = { ...payload };
-          delete fallbackPayload.passenger_phone;
-          const res2 = await supabase
-            .from('ride_requests')
-            .insert(fallbackPayload);
-          
-          if (!res2.error) {
-            dbErr = null;
-            insertedRow = fallbackPayload;
-          } else {
-            dbErr = res2.error;
-          }
+        console.warn('Attempt 1 insert failed, trying Attempt 2 fallback without phone:', res1.error.message);
+        // ATTEMPT 2: Fallback insert without passenger_phone
+        const payloadNoPhone = { ...payload };
+        delete payloadNoPhone.passenger_phone;
+        const res2 = await supabase
+          .from('ride_requests')
+          .insert(payloadNoPhone);
+        
+        if (!res2.error) {
+          dbErr = null;
+          insertedRow = payloadNoPhone;
         } else {
-          dbErr = res1.error;
+          console.warn('Attempt 2 insert failed, trying Attempt 3 bare minimum fallback:', res2.error.message);
+          // ATTEMPT 3: Bare minimum guaranteed fallback insert
+          const bareMinimumPayload = {
+            passenger_name: passengerName || 'Passenger',
+            pickup_address: pAddress,
+            dropoff_address: dAddress,
+            offered_fare: cleanFare,
+            status: 'SEARCHING'
+          };
+          const res3 = await supabase
+            .from('ride_requests')
+            .insert(bareMinimumPayload);
+
+          if (!res3.error) {
+            dbErr = null;
+            insertedRow = bareMinimumPayload;
+          } else {
+            dbErr = res3.error;
+          }
         }
       } else {
         insertedRow = payload;
