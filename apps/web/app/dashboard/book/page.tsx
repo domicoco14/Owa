@@ -305,7 +305,7 @@ export default function BookRide() {
       const cleanPickupLng = typeof pLng === 'number' && !isNaN(pLng) ? pLng : null;
       const cleanDropoffLat = typeof dLat === 'number' && !isNaN(dLat) ? dLat : null;
       const cleanDropoffLng = typeof dLng === 'number' && !isNaN(dLng) ? dLng : null;
-      const cleanFare = typeof finalFare === 'number' && !isNaN(finalFare) && finalFare > 0 ? finalFare : 2500;
+      const cleanFare = typeof finalFare === 'number' && !isNaN(finalFare) && finalFare > 0 ? Math.round(finalFare) : 2500;
 
       const payload: any = {
         passenger_id: cleanUserId,
