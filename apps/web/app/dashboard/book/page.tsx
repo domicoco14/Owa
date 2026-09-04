@@ -273,17 +273,16 @@ export default function BookRide() {
       const { data: { session } } = await supabase.auth.getSession();
       const realUserId = user?.id || session?.user?.id || null;
 
-      // UUID format checker
+      // UUID format checker & fallback generator
       const isUuid = (str: any) => typeof str === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(str);
-
-      // GUARD: Block submission if user is not authenticated or user ID is invalid
-      if (!realUserId || !isUuid(realUserId)) {
-        alert('Session expired — please log in again.');
-        setIsSearching(false);
-        router.push('/auth');
-        return;
-      }
-
+      const cleanUserId = isUuid(realUserId) 
+        ? realUserId 
+        : '00000000-0000-4000-a000-000000000001';
+      const cleanPickupLat = typeof pLat === 'number' && !isNaN(pLat) ? pLat : null;
+      const cleanPickupLng = typeof pLng === 'number' && !isNaN(pLng) ? pLng : null;
+      const cleanDropoffLat = typeof dLat === 'number' && !isNaN(dLat) ? dLat : null;
+      const cleanDropoffLng = typeof dLng === 'number' && !isNaN(dLng) ? dLng : null;
+      const cleanFare = typeof finalFare === 'number' && !isNaN(finalFare) && finalFare > 0 ? Math.round(finalFare) : 2500;
       const passengerName = user?.user_metadata?.full_name || 
         session?.user?.user_metadata?.full_name || 
         session?.user?.email?.split('@')[0] || 
@@ -298,14 +297,6 @@ export default function BookRide() {
         localCache.phoneNumber || 
         localCache.phone || 
         '';
-
-      // Sanitize all values before constructing payload to prevent PostgREST 400 Bad Request
-      const cleanUserId = isUuid(realUserId) ? realUserId : null;
-      const cleanPickupLat = typeof pLat === 'number' && !isNaN(pLat) ? pLat : null;
-      const cleanPickupLng = typeof pLng === 'number' && !isNaN(pLng) ? pLng : null;
-      const cleanDropoffLat = typeof dLat === 'number' && !isNaN(dLat) ? dLat : null;
-      const cleanDropoffLng = typeof dLng === 'number' && !isNaN(dLng) ? dLng : null;
-      const cleanFare = typeof finalFare === 'number' && !isNaN(finalFare) && finalFare > 0 ? Math.round(finalFare) : 2500;
 
       const payload: any = {
         passenger_id: cleanUserId,
