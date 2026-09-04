@@ -331,7 +331,7 @@ export default function BookRide() {
       // ATTEMPT 1: Clean insert with passenger_phone
       const res1 = await supabase
         .from('ride_requests')
-        .insert([payload]);
+        .insert(payload);
 
       if (res1.error) {
         // ATTEMPT 2: Fallback insert without passenger_phone (in case of PostgREST schema cache delay)
@@ -340,7 +340,7 @@ export default function BookRide() {
           delete fallbackPayload.passenger_phone;
           const res2 = await supabase
             .from('ride_requests')
-            .insert([fallbackPayload]);
+            .insert(fallbackPayload);
           
           if (!res2.error) {
             dbErr = null;
