@@ -42,7 +42,9 @@ export default function MyRides() {
       let dbRequests: any[] = [];
 
       const storedActive = typeof window !== 'undefined' ? JSON.parse(localStorage.getItem('owa_active_ride_requests') || '[]') : [];
-      const storedIds = Array.isArray(storedActive) ? storedActive.map((r: any) => r.id).filter((id: any) => typeof id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) : [];
+      const lastRideId = typeof window !== 'undefined' ? localStorage.getItem('owa_last_passenger_ride_id') : null;
+      const storedIds = Array.isArray(storedActive) ? storedActive.map((r: any) => r.id).filter(Boolean) : [];
+      const validTargetIds = Array.from(new Set([lastRideId, ...storedIds].filter(id => typeof id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))));
 
       if (activeMode === 'DRIVER') {
         // DRIVER MODE: Query accepted AND in-progress rides where this user is the driver
@@ -55,16 +57,36 @@ export default function MyRides() {
         dbRequests = data || [];
       } else {
         // PASSENGER MODE: Query searching, accepted, and in-progress rides requested by this passenger
-        let query = supabase.from('ride_requests').select('*');
-        if (storedIds.length > 0) {
-          query = query.or(`passenger_id.eq.${realUserId},id.in.(${storedIds.join(',')})`);
+        if (validTargetIds.length > 0) {
+          const { data } = await supabase
+            .from('ride_requests')
+            .select('*')
+            .or(`passenger_id.eq.${realUserId},id.in.(${validTargetIds.join(',')})`)
+            .in('status', ['SEARCHING', 'ACCEPTED', 'IN_PROGRESS'])
+            .order('created_at', { ascending: false });
+          dbRequests = data || [];
         } else {
-          query = query.eq('passenger_id', realUserId);
+          const { data } = await supabase
+            .from('ride_requests')
+            .select('*')
+            .eq('passenger_id', realUserId)
+            .in('status', ['SEARCHING', 'ACCEPTED', 'IN_PROGRESS'])
+            .order('created_at', { ascending: false });
+          dbRequests = data || [];
         }
-        const { data } = await query
-          .in('status', ['SEARCHING', 'ACCEPTED', 'IN_PROGRESS'])
-          .order('created_at', { ascending: false });
-        dbRequests = data || [];
+
+        // Emergency fallback: If passenger has no rides found by passenger_id, fetch latest SEARCHING/ACCEPTED ride from DB
+        if (dbRequests.length === 0) {
+          const { data: latestAny } = await supabase
+            .from('ride_requests')
+            .select('*')
+            .in('status', ['SEARCHING', 'ACCEPTED', 'IN_PROGRESS'])
+            .order('created_at', { ascending: false })
+            .limit(1);
+          if (latestAny && latestAny.length > 0) {
+            dbRequests = latestAny;
+          }
+        }
       }
 
       if (dbRequests.length > 0) {

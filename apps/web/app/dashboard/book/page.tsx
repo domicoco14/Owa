@@ -322,7 +322,8 @@ export default function BookRide() {
       // ATTEMPT 1: Full insert with passenger_phone
       const res1 = await supabase
         .from('ride_requests')
-        .insert(payload);
+        .insert(payload)
+        .select();
 
       if (res1.error) {
         console.warn('Attempt 1 insert failed, trying Attempt 2 fallback without phone:', res1.error.message);
@@ -331,11 +332,12 @@ export default function BookRide() {
         delete payloadNoPhone.passenger_phone;
         const res2 = await supabase
           .from('ride_requests')
-          .insert(payloadNoPhone);
+          .insert(payloadNoPhone)
+          .select();
         
         if (!res2.error) {
           dbErr = null;
-          insertedRow = payloadNoPhone;
+          insertedRow = res2.data && res2.data[0] ? res2.data[0] : payloadNoPhone;
         } else {
           console.warn('Attempt 2 insert failed, trying Attempt 3 bare minimum fallback:', res2.error.message);
           // ATTEMPT 3: Bare minimum guaranteed fallback insert
@@ -348,17 +350,18 @@ export default function BookRide() {
           };
           const res3 = await supabase
             .from('ride_requests')
-            .insert(bareMinimumPayload);
+            .insert(bareMinimumPayload)
+            .select();
 
           if (!res3.error) {
             dbErr = null;
-            insertedRow = bareMinimumPayload;
+            insertedRow = res3.data && res3.data[0] ? res3.data[0] : bareMinimumPayload;
           } else {
             dbErr = res3.error;
           }
         }
       } else {
-        insertedRow = payload;
+        insertedRow = res1.data && res1.data[0] ? res1.data[0] : payload;
       }
 
       if (dbErr) {
@@ -391,15 +394,18 @@ export default function BookRide() {
       }
 
       // 3. Local persistence fallback for offline dev & instant UI rendering
-      if (typeof window !== 'undefined') {
+      if (typeof window !== 'undefined' && insertedRow) {
         const rideObject = {
-          id: insertedRow?.id || 'ride_' + Date.now(),
-          ...payload,
-          created_at: new Date().toISOString()
+          id: insertedRow.id || ('ride_' + Date.now()),
+          ...insertedRow,
+          created_at: insertedRow.created_at || new Date().toISOString()
         };
         const existing = JSON.parse(localStorage.getItem('owa_active_ride_requests') || '[]');
-        const updated = [rideObject, ...existing];
+        const updated = [rideObject, ...existing.filter((r: any) => r.id !== rideObject.id)];
         localStorage.setItem('owa_active_ride_requests', JSON.stringify(updated));
+        if (insertedRow.id) {
+          localStorage.setItem('owa_last_passenger_ride_id', insertedRow.id);
+        }
       }
 
       setIsSearching(false);
