@@ -15,7 +15,8 @@ import {
   Radio,
   Navigation,
   RefreshCw,
-  PlusCircle
+  PlusCircle,
+  Send
 } from 'lucide-react';
 import Link from 'next/link';
 import { apiFetch } from '../lib/api';
@@ -29,6 +30,16 @@ export function DriverRadarDashboard({ userProfile }: { userProfile?: any }) {
   const [counterSentId, setCounterSentId] = useState<string | null>(null);
   const [completedRidesCount, setCompletedRidesCount] = useState<number>(0);
   const [totalEarnings, setTotalEarnings] = useState<number>(0);
+  const [customAmounts, setCustomAmounts] = useState<Record<string, string>>({});
+  const [sentBids, setSentBids] = useState<Record<string, number>>({});
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  const triggerToast = (msg: string) => {
+    setToastMessage(msg);
+    setTimeout(() => {
+      setToastMessage((prev) => (prev === msg ? null : prev));
+    }, 4000);
+  };
 
   // Fetch SEARCHING ride requests directly from Supabase Postgres
   const loadRealRideRequests = async () => {
@@ -60,12 +71,35 @@ export function DriverRadarDashboard({ userProfile }: { userProfile?: any }) {
     }
   };
 
+  // Fetch Driver Completed Rides & Today's Total Earnings from Supabase Postgres
+  const loadDriverStats = async () => {
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+
+      const { data: completedRides, error } = await supabase
+        .from('ride_requests')
+        .select('accepted_fare, offered_fare, status')
+        .eq('accepted_driver_id', user.id)
+        .eq('status', 'COMPLETED');
+
+      if (!error && completedRides) {
+        setCompletedRidesCount(completedRides.length);
+        const sum = completedRides.reduce((acc, r) => acc + Number(r.accepted_fare || r.offered_fare || 0), 0);
+        setTotalEarnings(sum);
+      }
+    } catch (err) {
+      console.warn('Error fetching driver completion stats:', err);
+    }
+  };
+
   useEffect(() => {
     loadRealRideRequests();
+    loadDriverStats();
 
     // Subscribe to Supabase Realtime Postgres Changes on ride_requests
     const channel = supabase
-      .channel('driver-radar-db')
+      .channel('driver-radar-db-sync')
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'ride_requests' }, (payload) => {
         if (payload.new && payload.new.status === 'SEARCHING') {
           const newReq = {
@@ -83,8 +117,13 @@ export function DriverRadarDashboard({ userProfile }: { userProfile?: any }) {
         }
       })
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'ride_requests' }, (payload) => {
-        if (payload.new && payload.new.status !== 'SEARCHING') {
-          setActiveRequests((prev) => prev.filter(r => r.id !== payload.new.id));
+        if (payload.new) {
+          if (payload.new.status !== 'SEARCHING') {
+            setActiveRequests((prev) => prev.filter(r => r.id !== payload.new.id));
+          }
+          if (payload.new.status === 'COMPLETED') {
+            loadDriverStats();
+          }
         }
       })
       .subscribe();
@@ -127,13 +166,10 @@ export function DriverRadarDashboard({ userProfile }: { userProfile?: any }) {
 
     setAcceptedRide({ ...request, agreedPrice: agreedFare, status: 'ACCEPTED' });
     setActiveRequests((prev) => prev.filter((r) => r.id !== request.id));
-    setCompletedRidesCount((prev) => prev + 1);
-    setTotalEarnings((prev) => prev + agreedFare);
+    triggerToast(`✓ Trip Accepted for ₦${agreedFare.toLocaleString()}! Navigate to pickup.`);
   };
 
-  const [sentBids, setSentBids] = useState<Record<string, number>>({});
-
-  const handleCounterOffer = async (reqId: string, counterAmount: number) => {
+  const handleCounterOffer = async (reqId: string, counterAmount: number, presetLabel?: string) => {
     setCounterSentId(reqId);
     setSentBids(prev => ({ ...prev, [reqId]: counterAmount }));
 
@@ -165,6 +201,7 @@ export function DriverRadarDashboard({ userProfile }: { userProfile?: any }) {
     }
 
     setBiddedRequestIds((prev) => [...prev, reqId]);
+    triggerToast(`✓ Counter Offer of ₦${counterAmount.toLocaleString()} Sent to Passenger!`);
   };
 
   // Helper to generate a Real Test Request if database is empty
@@ -189,8 +226,23 @@ export function DriverRadarDashboard({ userProfile }: { userProfile?: any }) {
   };
 
   return (
-    <div className="space-y-6 font-sans pb-16">
+    <div className="space-y-6 font-sans pb-16 relative">
       
+      {/* Toast Notification Banner */}
+      <AnimatePresence>
+        {toastMessage && (
+          <motion.div
+            initial={{ opacity: 0, y: -20, scale: 0.95 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -20, scale: 0.95 }}
+            className="fixed top-5 right-5 z-50 bg-emerald-600 text-white px-5 py-3.5 rounded-2xl shadow-2xl font-bold text-xs flex items-center gap-2 border border-emerald-400/30"
+          >
+            <Check className="w-4 h-4 text-emerald-200 shrink-0" />
+            <span>{toastMessage}</span>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {/* Driver Online/Offline Header */}
       <div className="bg-slate-900 text-white rounded-3xl p-6 md:p-8 shadow-2xl border border-slate-800 relative overflow-hidden">
         <div className="absolute top-0 right-0 w-80 h-80 bg-blue-500/10 blur-[100px] rounded-full pointer-events-none" />
@@ -269,7 +321,10 @@ export function DriverRadarDashboard({ userProfile }: { userProfile?: any }) {
 
           <div className="flex gap-3 pt-2">
             <button 
-              onClick={() => setAcceptedRide(null)}
+              onClick={() => {
+                setAcceptedRide(null);
+                loadDriverStats();
+              }}
               className="w-full py-3 bg-white text-slate-900 font-bold rounded-xl text-center text-xs hover:bg-blue-50 transition-colors"
             >
               Complete Trip & Collect Payout
@@ -288,7 +343,10 @@ export function DriverRadarDashboard({ userProfile }: { userProfile?: any }) {
           
           <div className="flex items-center gap-2">
             <button 
-              onClick={loadRealRideRequests}
+              onClick={() => {
+                loadRealRideRequests();
+                loadDriverStats();
+              }}
               className="p-2 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-xl transition-colors flex items-center gap-1 text-xs font-bold"
               title="Refresh requests"
             >
@@ -321,84 +379,141 @@ export function DriverRadarDashboard({ userProfile }: { userProfile?: any }) {
           </div>
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            {activeRequests.map((req) => (
-              <motion.div 
-                key={req.id} 
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="bg-white border border-slate-200/80 rounded-3xl p-6 shadow-sm hover:shadow-md transition-all space-y-4"
-              >
-                {/* Request Header */}
-                <div className="flex justify-between items-start">
-                  <div>
-                    <h4 className="font-extrabold text-slate-900 text-base">{req.passengerName || 'Passenger'}</h4>
-                    <span className="text-xs font-bold text-amber-600 bg-amber-50 px-2 py-0.5 rounded-md inline-block mt-0.5">5.0 Star</span>
-                  </div>
-                  <div className="text-right">
-                    <span className="text-xs text-slate-400 font-medium block">{req.createdAt ? new Date(req.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Just now'}</span>
-                    <span className="text-2xl font-black text-slate-900">₦{(req.offeredFare || req.estimatedFare || 5000).toLocaleString()}</span>
-                  </div>
-                </div>
+            {activeRequests.map((req) => {
+              const baseFare = req.offeredFare || req.estimatedFare || 2500;
+              const userCustomInput = customAmounts[req.id] || '';
+              const numCustom = Number(userCustomInput);
+              const isCustomValid = numCustom > 0 && numCustom <= 5000;
+              const calculatedCustomTotal = isCustomValid ? baseFare + numCustom : baseFare;
 
-                {/* Pickup & Dropoff details */}
-                <div className="space-y-2 bg-slate-50 p-3.5 rounded-2xl border border-slate-100 text-xs font-semibold text-slate-700">
-                  <div className="flex items-center gap-2">
-                    <div className="w-2 h-2 rounded-full bg-blue-600 shrink-0" />
-                    <span className="truncate">From: {req.pickupAddress || req.pickup}</span>
+              return (
+                <motion.div 
+                  key={req.id} 
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  className="bg-white border border-slate-200/80 rounded-3xl p-6 shadow-sm hover:shadow-md transition-all space-y-4"
+                >
+                  {/* Request Header */}
+                  <div className="flex justify-between items-start">
+                    <div>
+                      <h4 className="font-extrabold text-slate-900 text-base">{req.passengerName || 'Passenger'}</h4>
+                      <span className="text-xs font-bold text-amber-600 bg-amber-50 px-2 py-0.5 rounded-md inline-block mt-0.5">5.0 Star</span>
+                    </div>
+                    <div className="text-right">
+                      <span className="text-xs text-slate-400 font-medium block">{req.createdAt ? new Date(req.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Just now'}</span>
+                      <span className="text-2xl font-black text-slate-900">₦{baseFare.toLocaleString()}</span>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <div className="w-2 h-2 rounded-full bg-slate-900 shrink-0" />
-                    <span className="truncate">To: {req.dropoffAddress || req.dropoff}</span>
+
+                  {/* Pickup & Dropoff details */}
+                  <div className="space-y-2 bg-slate-50 p-3.5 rounded-2xl border border-slate-100 text-xs font-semibold text-slate-700">
+                    <div className="flex items-center gap-2">
+                      <div className="w-2 h-2 rounded-full bg-blue-600 shrink-0" />
+                      <span className="truncate">From: {req.pickupAddress || req.pickup}</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <div className="w-2 h-2 rounded-full bg-slate-900 shrink-0" />
+                      <span className="truncate">To: {req.dropoffAddress || req.dropoff}</span>
+                    </div>
+                    <div className="text-[11px] text-slate-400 pt-1 font-medium flex items-center gap-4">
+                      <span>Distance: {req.distanceKm} km</span>
+                      <span>Duration: {req.durationMins || 30} mins</span>
+                    </div>
                   </div>
-                  <div className="text-[11px] text-slate-400 pt-1 font-medium flex items-center gap-4">
-                    <span>Distance: {req.distanceKm} km</span>
-                    <span>Duration: {req.durationMins || 30} mins</span>
+
+                  {/* Counter Bid Status Banner */}
+                  {sentBids[req.id] && (
+                    <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-3 flex items-center justify-between text-xs font-bold text-emerald-800 shadow-sm animate-pulse">
+                      <span className="flex items-center gap-1.5 text-emerald-700">
+                        <Check className="w-4 h-4 text-emerald-600 font-extrabold" /> 
+                        ✓ Counter Offer of ₦{sentBids[req.id].toLocaleString()} Sent to Passenger!
+                      </span>
+                      <span className="text-[11px] text-emerald-600 font-medium">Waiting...</span>
+                    </div>
+                  )}
+
+                  {/* Bidding Quick Action Preset Buttons */}
+                  <div className="grid grid-cols-3 gap-2 pt-1">
+                    <button
+                      onClick={() => handleAccept(req)}
+                      className="col-span-1 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-black rounded-xl text-xs transition-colors shadow-md flex items-center justify-center gap-1"
+                    >
+                      <Check className="w-4 h-4" /> Accept ₦{baseFare.toLocaleString()}
+                    </button>
+
+                    <button
+                      onClick={() => handleCounterOffer(req.id, baseFare + 800, '+800')}
+                      className={`col-span-1 py-3 font-bold rounded-xl text-xs transition-colors ${
+                        sentBids[req.id] === baseFare + 800
+                          ? 'bg-blue-700 text-white shadow-inner'
+                          : 'bg-slate-900 hover:bg-slate-800 text-white'
+                      }`}
+                    >
+                      {sentBids[req.id] === baseFare + 800 ? '✓ Sent +₦800' : '+₦800 Counter'}
+                    </button>
+
+                    <button
+                      onClick={() => handleCounterOffer(req.id, baseFare + 1500, '+1.5k')}
+                      className={`col-span-1 py-3 font-bold rounded-xl text-xs transition-colors ${
+                        sentBids[req.id] === baseFare + 1500
+                          ? 'bg-blue-700 text-white shadow-inner'
+                          : 'bg-blue-600 hover:bg-blue-700 text-white'
+                      }`}
+                    >
+                      {sentBids[req.id] === baseFare + 1500 ? '✓ Sent +₦1.5k' : '+₦1.5k Counter'}
+                    </button>
                   </div>
-                </div>
 
-                {/* Counter Bid Status Banner */}
-                {sentBids[req.id] && (
-                  <div className="bg-blue-50 border border-blue-200 rounded-2xl p-3 flex items-center justify-between text-xs font-bold text-blue-700">
-                    <span className="flex items-center gap-1.5">
-                      <Check className="w-4 h-4 text-blue-600" /> Counter Offer Sent: ₦{sentBids[req.id].toLocaleString()}
-                    </span>
-                    <span className="text-[11px] text-blue-500 font-medium">Waiting for Passenger...</span>
+                  {/* Custom Counter Offer Input Box (Capped at ₦5,000 max addition) */}
+                  <div className="pt-3 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-2.5">
+                    <div className="flex items-center gap-2 w-full sm:w-auto">
+                      <span className="text-[11px] font-extrabold text-slate-600 uppercase tracking-wider whitespace-nowrap">Custom Fare Addition:</span>
+                      <div className="relative flex-1 sm:w-36">
+                        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-bold text-xs">+₦</span>
+                        <input
+                          type="number"
+                          min="100"
+                          max="5000"
+                          step="100"
+                          placeholder="e.g. 1000 (Max 5k)"
+                          value={userCustomInput}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            if (Number(val) > 5000) {
+                              setCustomAmounts((prev) => ({ ...prev, [req.id]: '5000' }));
+                              triggerToast('Maximum custom addition capped at ₦5,000');
+                              return;
+                            }
+                            setCustomAmounts((prev) => ({ ...prev, [req.id]: val }));
+                          }}
+                          className="w-full pl-8 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white"
+                        />
+                      </div>
+                    </div>
+
+                    <button
+                      onClick={() => {
+                        if (!numCustom || numCustom <= 0) {
+                          triggerToast('Please enter a valid counter amount (e.g. 1000)');
+                          return;
+                        }
+                        if (numCustom > 5000) {
+                          triggerToast('Maximum custom addition capped at ₦5,000');
+                          return;
+                        }
+                        const finalFare = baseFare + numCustom;
+                        handleCounterOffer(req.id, finalFare);
+                      }}
+                      disabled={!isCustomValid}
+                      className="w-full sm:w-auto px-4 py-2 bg-slate-900 hover:bg-slate-800 disabled:opacity-40 text-white font-black text-xs rounded-xl transition-all shadow-sm flex items-center justify-center gap-1.5"
+                    >
+                      <Send className="w-3.5 h-3.5" />
+                      Send ₦{calculatedCustomTotal.toLocaleString()} Counter
+                    </button>
                   </div>
-                )}
-
-                {/* Bidding Action Buttons */}
-                <div className="grid grid-cols-3 gap-2 pt-1">
-                  <button
-                    onClick={() => handleAccept(req)}
-                    className="col-span-1 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-black rounded-xl text-xs transition-colors shadow-md flex items-center justify-center gap-1"
-                  >
-                    <Check className="w-4 h-4" /> Accept ₦{(req.offeredFare || req.estimatedFare || 5000).toLocaleString()}
-                  </button>
-
-                  <button
-                    onClick={() => handleCounterOffer(req.id, (req.offeredFare || req.estimatedFare || 5000) + 800)}
-                    className={`col-span-1 py-3 font-bold rounded-xl text-xs transition-colors ${
-                      sentBids[req.id] === (req.offeredFare || req.estimatedFare || 5000) + 800
-                        ? 'bg-blue-700 text-white shadow-inner'
-                        : 'bg-slate-900 hover:bg-slate-800 text-white'
-                    }`}
-                  >
-                    {sentBids[req.id] === (req.offeredFare || req.estimatedFare || 5000) + 800 ? '✓ Sent +₦800' : '+₦800 Counter'}
-                  </button>
-
-                  <button
-                    onClick={() => handleCounterOffer(req.id, (req.offeredFare || req.estimatedFare || 5000) + 1500)}
-                    className={`col-span-1 py-3 font-bold rounded-xl text-xs transition-colors ${
-                      sentBids[req.id] === (req.offeredFare || req.estimatedFare || 5000) + 1500
-                        ? 'bg-blue-700 text-white shadow-inner'
-                        : 'bg-blue-600 hover:bg-blue-700 text-white'
-                    }`}
-                  >
-                    {sentBids[req.id] === (req.offeredFare || req.estimatedFare || 5000) + 1500 ? '✓ Sent +₦1.5k' : '+₦1.5k Counter'}
-                  </button>
-                </div>
-              </motion.div>
-            ))}
+                </motion.div>
+              );
+            })}
           </div>
         )}
       </div>
@@ -406,3 +521,4 @@ export function DriverRadarDashboard({ userProfile }: { userProfile?: any }) {
     </div>
   );
 }
+
