@@ -510,7 +510,9 @@ export default function MyRides() {
                             </div>
                             <div>
                               <h4 className="font-black text-slate-900 text-base">Searching for Nearby Drivers...</h4>
-                              <p className="text-slate-500 text-xs mt-1 max-w-xs mx-auto">Your ride request has been broadcasted to registered drivers in Akoka & Yaba.</p>
+                              <p className="text-slate-500 text-xs mt-1 max-w-xs mx-auto">
+                                Your ride request has been broadcasted to registered drivers in {booking.pickupLocation ? booking.pickupLocation.split(',')[0].trim() : 'your area'}.
+                              </p>
                             </div>
                             {(!booking.counterBids || booking.counterBids.length === 0) && (
                               <div className="py-2.5 px-4 bg-white/90 rounded-xl text-xs font-bold text-blue-700 border border-blue-100 flex items-center justify-center gap-2 shadow-sm">
