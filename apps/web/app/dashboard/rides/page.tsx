@@ -1,8 +1,8 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { motion } from 'framer-motion';
-import { MapPin, Navigation, Clock, Car, Phone, Star, ShieldCheck, User, Check, AlertCircle } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { MapPin, Navigation, Clock, Car, Phone, Star, ShieldCheck, User, Check, AlertCircle, Bell } from 'lucide-react';
 import { apiFetch } from '../../../lib/api';
 import { supabase } from '../../../lib/supabase';
 import Link from 'next/link';
@@ -14,6 +14,14 @@ export default function MyRides() {
   const [loading, setLoading] = useState(true);
   const [currentMode, setCurrentMode] = useState<'PASSENGER' | 'DRIVER'>('PASSENGER');
   const [userId, setUserId] = useState<string | null>(null);
+  const [bidToast, setBidToast] = useState<{ driverName: string; amount: number; rideId: string } | null>(null);
+
+  const triggerBidNotice = (driverName: string, amount: number, rideId: string) => {
+    setBidToast({ driverName, amount, rideId });
+    setTimeout(() => {
+      setBidToast((prev) => (prev?.driverName === driverName && prev?.amount === amount ? null : prev));
+    }, 6000);
+  };
 
   const fetchRides = async () => {
     let ridesList: any[] = [];
@@ -221,13 +229,24 @@ export default function MyRides() {
       fetchRides();
     });
 
-    // Subscribe to Supabase Postgres Realtime changes on ride_requests and ride_bids
+    // Subscribe to Supabase Postgres Realtime & Broadcast on my-rides-realtime
     const channel = supabase
       .channel('my-rides-realtime')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'ride_requests' }, () => {
         fetchRides();
       })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'ride_bids' }, () => {
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'ride_bids' }, (payload: any) => {
+        const newBid = payload.new;
+        if (newBid && Number(newBid.bid_amount) > 0) {
+          triggerBidNotice(newBid.driver_name || 'Verified Driver', Number(newBid.bid_amount), newBid.ride_request_id);
+        }
+        fetchRides();
+      })
+      .on('broadcast', { event: 'driver_counter_offer' }, (payload: any) => {
+        const data = payload.payload;
+        if (data && data.bidAmount > 0) {
+          triggerBidNotice(data.driverName || 'Verified Driver', Number(data.bidAmount), data.rideRequestId);
+        }
         fetchRides();
       })
       .subscribe();
@@ -285,7 +304,36 @@ export default function MyRides() {
   }
 
   return (
-    <div className="p-6 md:p-10 max-w-7xl mx-auto space-y-8 font-sans">
+    <div className="p-6 md:p-10 max-w-7xl mx-auto space-y-8 font-sans relative">
+
+      {/* Real-time Driver Counter Offer Floating Toast Alert Banner */}
+      <AnimatePresence>
+        {bidToast && (
+          <motion.div
+            initial={{ opacity: 0, y: -30, scale: 0.9 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -30, scale: 0.9 }}
+            className="fixed top-5 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white px-6 py-4 rounded-3xl shadow-2xl border border-blue-500/40 flex items-center gap-4 max-w-md w-[90%]"
+          >
+            <div className="w-10 h-10 rounded-2xl bg-blue-600 flex items-center justify-center text-white shrink-0 font-black">
+              <Bell className="w-5 h-5 animate-bounce" />
+            </div>
+            <div className="flex-1 text-left">
+              <span className="text-xs font-black text-blue-400 uppercase tracking-wider block">New Counter Offer Received!</span>
+              <p className="text-xs font-bold text-slate-100 mt-0.5">
+                <span className="text-white font-extrabold">{bidToast.driverName}</span> sent a counter offer of <span className="text-emerald-400 font-black">₦{bidToast.amount.toLocaleString()}</span>
+              </p>
+            </div>
+            <button
+              onClick={() => setBidToast(null)}
+              className="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white text-xs font-extrabold rounded-xl shrink-0"
+            >
+              View Bids
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h1 className="text-3xl md:text-4xl font-black text-slate-900 tracking-tight">
@@ -457,26 +505,64 @@ export default function MyRides() {
                     ) : (
                       /* PASSENGER VIEW */
                       <>
-                        {/* Driver Counter Bids Queue */}
+                        {/* Driver Counter Bids Queue - Multi Driver Choice List */}
                         {booking.counterBids && booking.counterBids.length > 0 && !isAcceptedOrInProgress && (
-                          <div className="space-y-3">
-                            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
-                              <AlertCircle className="w-4 h-4 text-blue-600" /> Incoming Driver Counter Offers
-                            </h4>
-                            {booking.counterBids.map((bid: any) => (
-                              <div key={bid?.id || Math.random()} className="p-4 bg-blue-50 border border-blue-200 rounded-2xl flex items-center justify-between">
-                                <div>
-                                  <span className="font-bold text-slate-900 text-sm block">{bid?.driverName || 'Driver'}</span>
-                                  <span className="text-xs font-semibold text-blue-700">Counter Price: ₦{(Number(bid?.counterPrice) || 0).toLocaleString()}</span>
-                                </div>
-                                <button
-                                  onClick={() => handleAcceptDriverBid(booking.id, bid)}
-                                  className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-xs flex items-center gap-1 shadow-md"
-                                >
-                                  <Check className="w-3.5 h-3.5" /> Accept ₦{(Number(bid?.counterPrice) || 0).toLocaleString()}
-                                </button>
-                              </div>
-                            ))}
+                          <div className="space-y-3 bg-gradient-to-br from-blue-50/80 to-indigo-50/80 p-5 rounded-3xl border border-blue-200/80 shadow-sm">
+                            <div className="flex items-center justify-between">
+                              <h4 className="text-xs font-black uppercase tracking-wider text-blue-900 flex items-center gap-2">
+                                <Bell className="w-4 h-4 text-blue-600 animate-bounce" /> 
+                                Incoming Driver Counter Offers ({booking.counterBids.length})
+                              </h4>
+                              <span className="text-[10px] font-extrabold text-blue-700 bg-blue-100 px-2.5 py-0.5 rounded-full uppercase">
+                                Real-Time Bids
+                              </span>
+                            </div>
+                            <p className="text-xs text-slate-600 font-medium">
+                              {booking.counterBids.length === 1 
+                                ? 'A driver has offered a counter price. Tap Accept to lock in your ride.' 
+                                : `${booking.counterBids.length} drivers have submitted counter offers. Compare their prices and select your preferred driver below:`}
+                            </p>
+
+                            <div className="space-y-2.5 pt-1">
+                              {booking.counterBids.map((bid: any) => {
+                                const fareDiff = bid.counterPrice - (booking.fareAmount || 2500);
+                                const diffText = fareDiff > 0 ? `+₦${fareDiff.toLocaleString()}` : (fareDiff < 0 ? `-₦${Math.abs(fareDiff).toLocaleString()}` : 'Matches Offer');
+
+                                return (
+                                  <motion.div 
+                                    key={bid?.id || Math.random()} 
+                                    initial={{ opacity: 0, scale: 0.96 }}
+                                    animate={{ opacity: 1, scale: 1 }}
+                                    className="p-4 bg-white border border-blue-200/80 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm hover:shadow-md transition-all"
+                                  >
+                                    <div className="flex items-center gap-3">
+                                      <div className="w-11 h-11 bg-slate-900 text-white rounded-2xl flex items-center justify-center font-black text-base uppercase shrink-0 shadow-md">
+                                        {(bid?.driverName || 'D').charAt(0)}
+                                      </div>
+                                      <div>
+                                        <div className="flex items-center gap-2">
+                                          <span className="font-extrabold text-slate-900 text-sm block">{bid?.driverName || 'Verified Driver'}</span>
+                                          <span className="text-[10px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full flex items-center gap-1 border border-amber-200">
+                                            <Star className="w-3 h-3 text-amber-500 fill-amber-500" /> 5.0
+                                          </span>
+                                        </div>
+                                        <div className="flex items-center gap-2 mt-0.5 text-xs font-bold text-slate-700">
+                                          <span className="text-emerald-700 font-black text-base">₦{(Number(bid?.counterPrice) || 0).toLocaleString()}</span>
+                                          <span className="text-[11px] font-semibold text-slate-400">({diffText})</span>
+                                        </div>
+                                      </div>
+                                    </div>
+
+                                    <button
+                                      onClick={() => handleAcceptDriverBid(booking.id, bid)}
+                                      className="w-full sm:w-auto px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-black rounded-xl text-xs flex items-center justify-center gap-1.5 shadow-md shadow-emerald-600/20 transition-all"
+                                    >
+                                      <Check className="w-4 h-4 font-black" /> Accept Counter ₦{(Number(bid?.counterPrice) || 0).toLocaleString()}
+                                    </button>
+                                  </motion.div>
+                                );
+                              })}
+                            </div>
                           </div>
                         )}
 

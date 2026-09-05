@@ -196,6 +196,20 @@ export function DriverRadarDashboard({ userProfile }: { userProfile?: any }) {
       if (bidErr) {
         console.warn('Supabase ride_bids insert notice:', bidErr.message);
       }
+
+      // Broadcast Realtime Counter Offer Notice to Passengers
+      const channel = supabase.channel('my-rides-realtime');
+      channel.send({
+        type: 'broadcast',
+        event: 'driver_counter_offer',
+        payload: {
+          rideRequestId: reqId,
+          driverId: user?.id,
+          driverName,
+          driverPhone,
+          bidAmount: counterAmount,
+        }
+      });
     } catch (gErr) {
       console.warn('Counter offer insert notice:', gErr);
     }
