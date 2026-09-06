@@ -214,7 +214,33 @@ export default function BookRide() {
 
   // Calculate Route & Adjust Fare
   useEffect(() => {
-    if (!pickupLocation || !dropoffLocation) return;
+    if (!pickup.trim() || !dropoff.trim()) {
+      setRouteInfo(null);
+      return;
+    }
+
+    if (!pickupLocation || !dropoffLocation) {
+      if (window.google && window.google.maps) {
+        const geocoder = new window.google.maps.Geocoder();
+        if (!pickupLocation && pickup.trim()) {
+          geocoder.geocode({ address: pickup + ', Nigeria' }, (results: any, status: any) => {
+            if (status === 'OK' && results?.[0]?.geometry?.location) {
+              const loc = results[0].geometry.location;
+              setPickupLocation({ lat: loc.lat(), lng: loc.lng() });
+            }
+          });
+        }
+        if (!dropoffLocation && dropoff.trim()) {
+          geocoder.geocode({ address: dropoff + ', Nigeria' }, (results: any, status: any) => {
+            if (status === 'OK' && results?.[0]?.geometry?.location) {
+              const loc = results[0].geometry.location;
+              setDropoffLocation({ lat: loc.lat(), lng: loc.lng() });
+            }
+          });
+        }
+      }
+      return;
+    }
 
     if (map && directionsRenderer && window.google && window.google.maps) {
       try {
@@ -250,7 +276,7 @@ export default function BookRide() {
         console.error('Directions error:', e);
       }
     }
-  }, [pickupLocation, dropoffLocation, map, selectedRide]);
+  }, [pickup, dropoff, pickupLocation, dropoffLocation, map, selectedRide]);
 
   const adjustFare = (delta: number) => {
     setOfferedFare(prev => Math.max(500, prev + delta));
@@ -365,30 +391,8 @@ export default function BookRide() {
       }
 
       if (dbErr) {
-        console.error('❌ Supabase ride_requests insert error details:', {
-          message: dbErr.message,
-          code: dbErr.code,
-          details: dbErr.details,
-          hint: dbErr.hint,
-          status: (dbErr as any).status,
-        });
-
-        const isAuthError = 
-          dbErr.code === 'PGRST301' || 
-          dbErr.message?.toLowerCase().includes('jwt') || 
-          dbErr.message?.toLowerCase().includes('session') || 
-          dbErr.message?.toLowerCase().includes('unauthorized') ||
-          (dbErr as any).status === 401;
-
-        if (isAuthError) {
-          alert('Session expired — please log in again.');
-          setIsSearching(false);
-          router.push('/auth');
-          return;
-        }
-
-        const realMsg = dbErr.message || dbErr.details || dbErr.hint || 'Database insert failed';
-        alert(`Couldn't submit your ride request: ${realMsg}. Please try again.`);
+        console.error('❌ Supabase ride_requests insert error details:', dbErr.message);
+        alert(`Couldn't submit your ride request: ${dbErr.message}. Please try again.`);
         setIsSearching(false);
         return;
       }
@@ -571,45 +575,43 @@ export default function BookRide() {
               </button>
             </div>
 
-            {/* InDrive-Style Custom Fare Bidding Controller */}
-            <div className="bg-slate-900 text-white p-4 rounded-2xl mb-5 shadow-lg border border-slate-800">
-              <div className="flex justify-between items-center mb-2">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Offer Your Fare</span>
-                <span className="text-xs font-bold text-blue-400">
-                  {routeInfo ? `${routeInfo.distanceText} • ${routeInfo.durationText}` : 'Estimated ~12 km'}
-                </span>
-              </div>
-
-              <div className="flex items-center justify-between gap-3">
-                {/* Decrease Fare Button */}
-                <button
-                  onClick={() => adjustFare(-200)}
-                  className="w-10 h-10 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 flex items-center justify-center text-white transition-all border border-slate-700"
-                >
-                  <Minus className="w-4 h-4" />
-                </button>
-
-                {/* Fare Display */}
-                <div className="text-center flex-1">
-                  <span className="text-2xl font-black tracking-tight text-white">
-                    ₦{(offeredFare > 0 ? offeredFare : 2500).toLocaleString()}
-                  </span>
-                  <span className="block text-[9px] text-slate-400 font-medium">Recommended fare</span>
+            {/* InDrive-Style Custom Fare Bidding Controller - Shows ONLY when pickup and dropoff are entered */}
+            {routeInfo && (
+              <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="bg-slate-900 text-white p-4 rounded-2xl mb-5 shadow-lg border border-slate-800">
+                <div className="flex justify-between items-center mb-2">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Offer Your Fare</span>
+                  <span className="text-xs font-bold text-blue-400">{routeInfo.distanceText} • {routeInfo.durationText}</span>
                 </div>
 
-                {/* Increase Fare Button */}
-                <button
-                  onClick={() => adjustFare(200)}
-                  className="w-10 h-10 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 flex items-center justify-center text-white transition-all border border-slate-700"
-                >
-                  <Plus className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
+                <div className="flex items-center justify-between gap-3">
+                  {/* Decrease Fare Button */}
+                  <button
+                    onClick={() => adjustFare(-200)}
+                    className="w-10 h-10 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 flex items-center justify-center text-white transition-all border border-slate-700"
+                  >
+                    <Minus className="w-4 h-4" />
+                  </button>
+
+                  {/* Fare Display */}
+                  <div className="text-center flex-1">
+                    <span className="text-2xl font-black tracking-tight text-white">₦{offeredFare.toLocaleString()}</span>
+                    <span className="block text-[9px] text-slate-400 font-medium">Recommended fare</span>
+                  </div>
+
+                  {/* Increase Fare Button */}
+                  <button
+                    onClick={() => adjustFare(200)}
+                    className="w-10 h-10 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 flex items-center justify-center text-white transition-all border border-slate-700"
+                  >
+                    <Plus className="w-4 h-4" />
+                  </button>
+                </div>
+              </motion.div>
+            )}
 
             {/* Request Ride Action Button */}
             <button
-              disabled={isSearching}
+              disabled={!dropoff.trim() || isSearching}
               onClick={handleBookRide}
               className="w-full py-4 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-black rounded-2xl transition-all shadow-[0_10px_30px_rgba(37,99,235,0.3)] flex items-center justify-center gap-2 text-sm"
             >
@@ -618,11 +620,13 @@ export default function BookRide() {
                   <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
                   <span>Finding Nearby Drivers...</span>
                 </div>
-              ) : (
+              ) : routeInfo ? (
                 <>
-                  <span>Request Ride • ₦{(offeredFare > 0 ? offeredFare : 2500).toLocaleString()}</span>
+                  <span>Request Ride • ₦{offeredFare.toLocaleString()}</span>
                   <ArrowRight className="w-4 h-4" />
                 </>
+              ) : (
+                <span>Enter destination to request ride</span>
               )}
             </button>
 
