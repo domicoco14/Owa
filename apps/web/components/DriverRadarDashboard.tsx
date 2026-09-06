@@ -97,6 +97,11 @@ export function DriverRadarDashboard({ userProfile }: { userProfile?: any }) {
     loadRealRideRequests();
     loadDriverStats();
 
+    // 3-second Auto Polling Backup for zero latency radar feed
+    const pollInterval = setInterval(() => {
+      loadRealRideRequests();
+    }, 3000);
+
     // Subscribe to Supabase Realtime Postgres Changes on ride_requests
     const channel = supabase
       .channel('driver-radar-db-sync')
@@ -129,6 +134,7 @@ export function DriverRadarDashboard({ userProfile }: { userProfile?: any }) {
       .subscribe();
 
     return () => {
+      clearInterval(pollInterval);
       supabase.removeChannel(channel);
     };
   }, []);

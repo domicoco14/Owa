@@ -572,42 +572,44 @@ export default function BookRide() {
             </div>
 
             {/* InDrive-Style Custom Fare Bidding Controller */}
-            {routeInfo && (
-              <div className="bg-slate-900 text-white p-4 rounded-2xl mb-5 shadow-lg border border-slate-800">
-                <div className="flex justify-between items-center mb-2">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Offer Your Fare</span>
-                  <span className="text-xs font-bold text-blue-400">{routeInfo.distanceText} • {routeInfo.durationText}</span>
-                </div>
-
-                <div className="flex items-center justify-between gap-3">
-                  {/* Decrease Fare Button */}
-                  <button
-                    onClick={() => adjustFare(-200)}
-                    className="w-10 h-10 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 flex items-center justify-center text-white transition-all border border-slate-700"
-                  >
-                    <Minus className="w-4 h-4" />
-                  </button>
-
-                  {/* Fare Display */}
-                  <div className="text-center flex-1">
-                    <span className="text-2xl font-black tracking-tight text-white">₦{offeredFare.toLocaleString()}</span>
-                    <span className="block text-[9px] text-slate-400 font-medium">Recommended fare</span>
-                  </div>
-
-                  {/* Increase Fare Button */}
-                  <button
-                    onClick={() => adjustFare(200)}
-                    className="w-10 h-10 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 flex items-center justify-center text-white transition-all border border-slate-700"
-                  >
-                    <Plus className="w-4 h-4" />
-                  </button>
-                </div>
+            <div className="bg-slate-900 text-white p-4 rounded-2xl mb-5 shadow-lg border border-slate-800">
+              <div className="flex justify-between items-center mb-2">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Offer Your Fare</span>
+                <span className="text-xs font-bold text-blue-400">
+                  {routeInfo ? `${routeInfo.distanceText} • ${routeInfo.durationText}` : 'Estimated ~12 km'}
+                </span>
               </div>
-            )}
+
+              <div className="flex items-center justify-between gap-3">
+                {/* Decrease Fare Button */}
+                <button
+                  onClick={() => adjustFare(-200)}
+                  className="w-10 h-10 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 flex items-center justify-center text-white transition-all border border-slate-700"
+                >
+                  <Minus className="w-4 h-4" />
+                </button>
+
+                {/* Fare Display */}
+                <div className="text-center flex-1">
+                  <span className="text-2xl font-black tracking-tight text-white">
+                    ₦{(offeredFare > 0 ? offeredFare : 2500).toLocaleString()}
+                  </span>
+                  <span className="block text-[9px] text-slate-400 font-medium">Recommended fare</span>
+                </div>
+
+                {/* Increase Fare Button */}
+                <button
+                  onClick={() => adjustFare(200)}
+                  className="w-10 h-10 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 flex items-center justify-center text-white transition-all border border-slate-700"
+                >
+                  <Plus className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
 
             {/* Request Ride Action Button */}
             <button
-              disabled={!routeInfo || isSearching}
+              disabled={isSearching}
               onClick={handleBookRide}
               className="w-full py-4 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-black rounded-2xl transition-all shadow-[0_10px_30px_rgba(37,99,235,0.3)] flex items-center justify-center gap-2 text-sm"
             >
@@ -618,7 +620,7 @@ export default function BookRide() {
                 </div>
               ) : (
                 <>
-                  <span>Request Ride • ₦{offeredFare.toLocaleString()}</span>
+                  <span>Request Ride • ₦{(offeredFare > 0 ? offeredFare : 2500).toLocaleString()}</span>
                   <ArrowRight className="w-4 h-4" />
                 </>
               )}

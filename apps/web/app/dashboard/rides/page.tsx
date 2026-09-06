@@ -215,6 +215,11 @@ export default function MyRides() {
   useEffect(() => {
     fetchRides();
 
+    // 3-second Auto Polling Backup for zero latency status sync
+    const pollInterval = setInterval(() => {
+      fetchRides();
+    }, 3000);
+
     const handleModeChange = () => {
       fetchRides();
     };
@@ -252,6 +257,7 @@ export default function MyRides() {
       .subscribe();
 
     return () => {
+      clearInterval(pollInterval);
       if (typeof window !== 'undefined') {
         window.removeEventListener('owa_mode_change', handleModeChange);
         window.removeEventListener('storage', handleModeChange);
