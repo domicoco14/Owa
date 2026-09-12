@@ -14,11 +14,47 @@ export default function MyRides() {
   const [loading, setLoading] = useState(true);
   const [currentMode, setCurrentMode] = useState<'PASSENGER' | 'DRIVER'>('PASSENGER');
   const [userId, setUserId] = useState<string | null>(null);
-  const [bidToast, setBidToast] = useState<{ driverName: string; amount: number; rideId: string } | null>(null);
+  const [bidToast, setBidToast] = useState<{
+    driverName: string;
+    amount: number;
+    rideId: string;
+    driverId?: string | null;
+    driverPhone?: string;
+    driverVehicle?: string;
+    driverPlate?: string;
+  } | null>(null);
   const [counterAmounts, setCounterAmounts] = useState<Record<string, string>>({});
 
-  const triggerBidNotice = (driverName: string, amount: number, rideId: string) => {
-    setBidToast({ driverName, amount, rideId });
+  const addBidToRide = (rideId: string, bid: any) => {
+    setActiveRides((previousRides) => previousRides.map((ride) => {
+      if (ride.id !== rideId || ride.status !== 'SEARCHING') return ride;
+      const existingBids = ride.counterBids || [];
+      const alreadyVisible = existingBids.some((existingBid: any) =>
+        (bid.driverId && existingBid.driverId === bid.driverId) ||
+        (existingBid.driverName === bid.driverName && Number(existingBid.counterPrice) === Number(bid.counterPrice))
+      );
+      return alreadyVisible ? ride : { ...ride, counterBids: [bid, ...existingBids] };
+    }));
+  };
+
+  const triggerBidNotice = (
+    driverName: string,
+    amount: number,
+    rideId: string,
+    details: Partial<NonNullable<typeof bidToast>> = {}
+  ) => {
+    const bid = {
+      id: `live-${details.driverId || driverName}-${amount}`,
+      driverId: details.driverId,
+      driverName,
+      driverPhone: details.driverPhone || '',
+      driverVehicle: details.driverVehicle || 'Toyota Corolla',
+      driverPlate: details.driverPlate || 'LSD-482AA',
+      counterPrice: amount,
+    };
+
+    setBidToast({ driverName, amount, rideId, ...details });
+    addBidToRide(rideId, bid);
 
     try {
       if (typeof window !== 'undefined') {
@@ -45,9 +81,22 @@ export default function MyRides() {
   };
 
   const handleViewBids = async () => {
-    const rideId = bidToast?.rideId;
+    const notice = bidToast;
+    const rideId = notice?.rideId;
     setBidToast(null);
     await fetchRides();
+
+    if (notice) {
+      addBidToRide(notice.rideId, {
+        id: `live-${notice.driverId || notice.driverName}-${notice.amount}`,
+        driverId: notice.driverId,
+        driverName: notice.driverName,
+        driverPhone: notice.driverPhone || '',
+        driverVehicle: notice.driverVehicle || 'Toyota Corolla',
+        driverPlate: notice.driverPlate || 'LSD-482AA',
+        counterPrice: notice.amount,
+      });
+    }
 
     if (rideId && typeof document !== 'undefined') {
       window.setTimeout(() => {
@@ -293,15 +342,22 @@ export default function MyRides() {
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'ride_bids' }, (payload: any) => {
         const newBid = payload.new;
         if (newBid && Number(newBid.bid_amount) > 0) {
-          triggerBidNotice(newBid.driver_name || 'Verified Driver', Number(newBid.bid_amount), newBid.ride_request_id);
+          triggerBidNotice(newBid.driver_name || 'Verified Driver', Number(newBid.bid_amount), newBid.ride_request_id, {
+            driverId: newBid.driver_id,
+            driverPhone: newBid.driver_phone,
+          });
         }
         fetchRides();
       })
       .on('broadcast', { event: 'driver_counter_offer' }, (payload: any) => {
         const data = payload.payload;
         if (data && data.bidAmount > 0) {
-          triggerBidNotice(data.driverName || 'Verified Driver', Number(data.bidAmount), data.rideRequestId);
-          fetchRides();
+          triggerBidNotice(data.driverName || 'Verified Driver', Number(data.bidAmount), data.rideRequestId, {
+            driverId: data.driverId,
+            driverPhone: data.driverPhone,
+            driverVehicle: data.driverVehicle,
+            driverPlate: data.driverPlate,
+          });
         }
       })
       .subscribe();
