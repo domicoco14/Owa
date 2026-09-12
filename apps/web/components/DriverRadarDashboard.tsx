@@ -345,7 +345,7 @@ export function DriverRadarDashboard({ userProfile }: { userProfile?: any }) {
       }
 
       // 3. Broadcast Realtime Counter Offer Notice to Passengers
-      const tempChannel = supabase.channel(`broadcast-bid-${Date.now()}`);
+      const tempChannel = supabase.channel('my-rides-realtime');
       tempChannel.subscribe((status) => {
         if (status === 'SUBSCRIBED') {
           tempChannel.send({

@@ -280,8 +280,8 @@ export default function MyRides() {
         const data = payload.payload;
         if (data && data.bidAmount > 0) {
           triggerBidNotice(data.driverName || 'Verified Driver', Number(data.bidAmount), data.rideRequestId);
+          fetchRides();
         }
-        fetchRides();
       })
       .subscribe();
 
