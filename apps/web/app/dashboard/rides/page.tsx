@@ -69,18 +69,8 @@ export default function MyRides() {
       const storedIds = Array.isArray(storedActive) ? storedActive.map((r: any) => r.id).filter(Boolean) : [];
       const validTargetIds = Array.from(new Set([lastRideId, ...storedIds].filter(id => typeof id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))));
 
-      // ALWAYS query searching and active ride requests for passenger view so driver bids are never missed
-      if (validTargetIds.length > 0) {
-        const { data } = await supabase
-          .from('ride_requests')
-          .select('*')
-          .in('id', validTargetIds)
-          .in('status', ['SEARCHING', 'ACCEPTED', 'IN_PROGRESS'])
-          .order('created_at', { ascending: false });
-        dbRequests = data || [];
-      }
-
-      if (dbRequests.length === 0 && realUserId) {
+      // Query searching and active ride requests scoped strictly to this passenger or stored target IDs
+      if (realUserId) {
         const { data } = await supabase
           .from('ride_requests')
           .select('*')
@@ -88,18 +78,26 @@ export default function MyRides() {
           .in('status', ['SEARCHING', 'ACCEPTED', 'IN_PROGRESS'])
           .order('created_at', { ascending: false });
         dbRequests = data || [];
-      }
 
-      // Guaranteed fallback: Fetch any active SEARCHING/ACCEPTED/IN_PROGRESS ride from DB
-      if (dbRequests.length === 0) {
-        const { data: latestAny } = await supabase
+        if (dbRequests.length === 0 && validTargetIds.length > 0) {
+          const { data: targetData } = await supabase
+            .from('ride_requests')
+            .select('*')
+            .in('id', validTargetIds)
+            .in('status', ['SEARCHING', 'ACCEPTED', 'IN_PROGRESS'])
+            .order('created_at', { ascending: false });
+          if (targetData) {
+            dbRequests = targetData.filter(r => r.passenger_id === realUserId || !r.passenger_id);
+          }
+        }
+      } else if (validTargetIds.length > 0) {
+        const { data } = await supabase
           .from('ride_requests')
           .select('*')
+          .in('id', validTargetIds)
           .in('status', ['SEARCHING', 'ACCEPTED', 'IN_PROGRESS'])
           .order('created_at', { ascending: false });
-        if (latestAny && latestAny.length > 0) {
-          dbRequests = latestAny;
-        }
+        dbRequests = data || [];
       }
 
       if (dbRequests.length > 0) {
@@ -547,7 +545,7 @@ export default function MyRides() {
                 }`}>
                   <div className="flex items-center gap-2 font-extrabold text-sm">
                     <Navigation className="w-4 h-4 animate-pulse" />
-                    {isDriverView 
+                    {(isDriverView && isAcceptedOrInProgress)
                       ? (isInProgress ? 'Driver Mode — Trip In-Progress to Destination' : 'Driver Mode — En Route to Pickup') 
                       : (isInProgress 
                           ? 'Trip In-Progress to Destination' 
