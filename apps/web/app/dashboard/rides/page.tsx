@@ -273,9 +273,15 @@ export default function MyRides() {
       fetchRides();
     };
 
+    const handleUnhandledRejection = (event: PromiseRejectionEvent) => {
+      console.warn('Caught unhandled promise rejection safely:', event.reason);
+      event.preventDefault();
+    };
+
     if (typeof window !== 'undefined') {
       window.addEventListener('owa_mode_change', handleModeChange);
       window.addEventListener('storage', handleModeChange);
+      window.addEventListener('unhandledrejection', handleUnhandledRejection);
     }
 
     // Subscribe to Supabase auth state changes for mobile session restoration
@@ -310,6 +316,7 @@ export default function MyRides() {
       if (typeof window !== 'undefined') {
         window.removeEventListener('owa_mode_change', handleModeChange);
         window.removeEventListener('storage', handleModeChange);
+        window.removeEventListener('unhandledrejection', handleUnhandledRejection);
       }
       subscription.unsubscribe();
       supabase.removeChannel(channel);

@@ -107,16 +107,19 @@ export function PassengerTrackingMap({
   useEffect(() => {
     if (!driverId) return;
 
-    // Fetch initial driver position
+    // Fetch initial driver position safely
     supabase
       .from('driver_locations')
       .select('*')
       .eq('driver_id', driverId)
-      .single()
-      .then(({ data }) => {
-        if (data && data.lat && data.lng) {
+      .maybeSingle()
+      .then(({ data, error }) => {
+        if (!error && data && data.lat && data.lng) {
           setDriverPos({ lat: data.lat, lng: data.lng });
         }
+      })
+      .catch((e) => {
+        console.warn('Driver location fetch notice:', e);
       });
 
     // Realtime subscription for live location updates from driver
