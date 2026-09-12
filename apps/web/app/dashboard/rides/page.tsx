@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { MapPin, Navigation, Clock, Car, Phone, Star, ShieldCheck, User, Check, AlertCircle, Bell, XCircle } from 'lucide-react';
 import { apiFetch } from '../../../lib/api';
@@ -24,8 +24,18 @@ export default function MyRides() {
     driverPlate?: string;
   } | null>(null);
   const [counterAmounts, setCounterAmounts] = useState<Record<string, string>>({});
+  const pendingBidsRef = useRef<Record<string, any[]>>({});
 
   const addBidToRide = (rideId: string, bid: any) => {
+    const pendingBids = pendingBidsRef.current[rideId] || [];
+    const alreadyPending = pendingBids.some((pendingBid: any) =>
+      (bid.driverId && pendingBid.driverId === bid.driverId) ||
+      (pendingBid.driverName === bid.driverName && Number(pendingBid.counterPrice) === Number(bid.counterPrice))
+    );
+    if (!alreadyPending) {
+      pendingBidsRef.current[rideId] = [bid, ...pendingBids];
+    }
+
     if (typeof window !== 'undefined') {
       try {
         const localKey = `owa_ride_bids_${rideId}`;
@@ -43,7 +53,7 @@ export default function MyRides() {
     }
 
     setActiveRides((previousRides) => previousRides.map((ride) => {
-      if (ride.id !== rideId || ride.status !== 'SEARCHING') return ride;
+      if (ride.id !== rideId || ['ACCEPTED', 'IN_PROGRESS'].includes(ride.status)) return ride;
       const existingBids = ride.counterBids || [];
       const alreadyVisible = existingBids.some((existingBid: any) =>
         (bid.driverId && existingBid.driverId === bid.driverId) ||
@@ -205,6 +215,23 @@ export default function MyRides() {
                 id: b.id || key,
                 driverName,
                 driverPhone: (b.driver_phone || b.driverPhone) && !(b.driver_phone || b.driverPhone).includes('903 972') ? (b.driver_phone || b.driverPhone) : '',
+                counterPrice: price,
+                driverId: b.driver_id || b.driverId,
+                driverVehicle: b.driver_vehicle || b.driverVehicle || 'Toyota Corolla',
+                driverPlate: b.driver_plate || b.driverPlate || 'LSD-482AA',
+              });
+            }
+          });
+          const pendingBids = pendingBidsRef.current[r.id] || [];
+          [...pendingBids].forEach((b: any) => {
+            const driverName = b.driver_name || b.driverName || 'Verified Driver';
+            const price = Number(b.bid_amount || b.counterPrice || 0);
+            const key = b.id || `${driverName}_${price}`;
+            if (price > 0 && !mergedBidsMap.has(key)) {
+              mergedBidsMap.set(key, {
+                id: b.id || key,
+                driverName,
+                driverPhone: b.driver_phone || b.driverPhone || '',
                 counterPrice: price,
                 driverId: b.driver_id || b.driverId,
                 driverVehicle: b.driver_vehicle || b.driverVehicle || 'Toyota Corolla',
