@@ -331,6 +331,19 @@ export default function MyRides() {
     );
   };
 
+  const handleDeclineDriverBid = async (rideId: string, bidId: string) => {
+    try {
+      await supabase
+        .from('ride_bids')
+        .delete()
+        .eq('id', bidId);
+    } catch (err) {
+      console.warn('Decline bid DB delete notice:', err);
+    }
+
+    fetchRides();
+  };
+
   if (loading) {
     return (
       <div className="flex h-full items-center justify-center p-20">
@@ -639,12 +652,21 @@ export default function MyRides() {
                                       </div>
                                     </div>
 
-                                    <button
-                                      onClick={() => handleAcceptDriverBid(booking.id, bid)}
-                                      className="w-full sm:w-auto px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-black rounded-xl text-xs flex items-center justify-center gap-1.5 shadow-md shadow-emerald-600/20 transition-all"
-                                    >
-                                      <Check className="w-4 h-4 font-black" /> Accept Counter ₦{(Number(bid?.counterPrice) || 0).toLocaleString()}
-                                    </button>
+                                    <div className="flex items-center gap-2 w-full sm:w-auto">
+                                      <button
+                                        onClick={() => handleDeclineDriverBid(booking.id, bid.id)}
+                                        className="px-3.5 py-2.5 bg-slate-100 hover:bg-red-50 text-slate-600 hover:text-red-600 font-bold rounded-xl text-xs flex items-center justify-center transition-colors border border-slate-200"
+                                        title="Decline this driver offer"
+                                      >
+                                        Decline
+                                      </button>
+                                      <button
+                                        onClick={() => handleAcceptDriverBid(booking.id, bid)}
+                                        className="flex-1 sm:flex-initial px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-black rounded-xl text-xs flex items-center justify-center gap-1.5 shadow-md shadow-emerald-600/20 transition-all"
+                                      >
+                                        <Check className="w-4 h-4 font-black" /> Accept Driver ₦{(Number(bid?.counterPrice) || 0).toLocaleString()}
+                                      </button>
+                                    </div>
                                   </motion.div>
                                 );
                               })}

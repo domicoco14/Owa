@@ -121,8 +121,23 @@ export function DriverRadarDashboard({ userProfile }: { userProfile?: any }) {
           setActiveRequests((prev) => [newReq, ...prev.filter(r => r.id !== newReq.id)]);
         }
       })
-      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'ride_requests' }, (payload) => {
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'ride_requests' }, async (payload) => {
         if (payload.new) {
+          const { data: { user } } = await supabase.auth.getUser();
+          const currentUserId = user?.id;
+
+          if (payload.new.status === 'ACCEPTED' && (payload.new.accepted_driver_id === currentUserId || payload.new.accepted_driver_name === (userProfile?.fullName || userProfile?.name))) {
+            setAcceptedRide({
+              id: payload.new.id,
+              passengerName: payload.new.passenger_name || 'Passenger',
+              pickupAddress: payload.new.pickup_address,
+              dropoffAddress: payload.new.dropoff_address,
+              agreedPrice: Number(payload.new.accepted_fare || payload.new.offered_fare),
+              status: 'ACCEPTED'
+            });
+            triggerToast('🎉 Passenger accepted your offer! Trip is locked in.');
+          }
+
           if (payload.new.status !== 'SEARCHING') {
             setActiveRequests((prev) => prev.filter(r => r.id !== payload.new.id));
           }
@@ -139,45 +154,10 @@ export function DriverRadarDashboard({ userProfile }: { userProfile?: any }) {
     };
   }, []);
 
-  const handleAccept = async (request: any, finalPrice?: number) => {
-    const agreedFare = finalPrice || request.offeredFare || 2500;
-
-    try {
-      const { data: { user } } = await supabase.auth.getUser();
-      const { data: { session } } = await supabase.auth.getSession();
-      const meta = user?.user_metadata || session?.user?.user_metadata || {};
-      const localCache = typeof window !== 'undefined' ? JSON.parse(localStorage.getItem(`owa_user_profile_${user?.id}`) || localStorage.getItem('owa_user_profile') || '{}') : {};
-
-      const driverName = userProfile?.fullName || userProfile?.name || meta.full_name || meta.fullName || session?.user?.email?.split('@')[0] || 'Verified Driver';
-      const driverPhone = userProfile?.phoneNumber || userProfile?.phone || meta.phoneNumber || meta.phone || meta.phone_number || localCache.phoneNumber || localCache.phone || '';
-      const driverVehicle = userProfile?.driverDetails?.vehicleMakeModel || userProfile?.vehicleMakeModel || meta.vehicleMakeModel || localCache.vehicleMakeModel || null;
-      const driverPlate = userProfile?.driverDetails?.plateNumber || userProfile?.plateNumber || meta.plateNumber || localCache.plateNumber || null;
-
-      await supabase
-        .from('ride_requests')
-        .update({
-          status: 'ACCEPTED',
-          accepted_driver_id: user?.id || null,
-          accepted_driver_name: driverName,
-          accepted_driver_phone: driverPhone,
-          accepted_driver_vehicle: driverVehicle,
-          accepted_driver_plate: driverPlate,
-          accepted_fare: agreedFare,
-          updated_at: new Date().toISOString()
-        })
-        .eq('id', request.id);
-    } catch (err) {
-      console.warn('Accept ride DB update notice:', err);
-    }
-
-    setAcceptedRide({ ...request, agreedPrice: agreedFare, status: 'ACCEPTED' });
-    setActiveRequests((prev) => prev.filter((r) => r.id !== request.id));
-    triggerToast(`✓ Trip Accepted for ₦${agreedFare.toLocaleString()}! Navigate to pickup.`);
-  };
-
-  const handleCounterOffer = async (reqId: string, counterAmount: number, presetLabel?: string) => {
+  const sendDriverOffer = async (request: any, offerAmount: number) => {
+    const reqId = request.id;
     setCounterSentId(reqId);
-    setSentBids(prev => ({ ...prev, [reqId]: counterAmount }));
+    setSentBids((prev) => ({ ...prev, [reqId]: offerAmount }));
 
     try {
       const { data: { user } } = await supabase.auth.getUser();
@@ -188,7 +168,7 @@ export function DriverRadarDashboard({ userProfile }: { userProfile?: any }) {
       const driverName = userProfile?.fullName || userProfile?.name || meta.full_name || meta.fullName || session?.user?.email?.split('@')[0] || 'Verified Driver';
       const driverPhone = userProfile?.phoneNumber || userProfile?.phone || meta.phoneNumber || meta.phone || meta.phone_number || localCache.phoneNumber || localCache.phone || '';
 
-      // Insert counter bid directly into Supabase Postgres table 'ride_bids'
+      // Insert driver offer into Supabase Postgres table 'ride_bids' for 2-way passenger confirmation
       const { error: bidErr } = await supabase
         .from('ride_bids')
         .insert([{
@@ -196,7 +176,7 @@ export function DriverRadarDashboard({ userProfile }: { userProfile?: any }) {
           driver_id: user?.id || null,
           driver_name: driverName,
           driver_phone: driverPhone,
-          bid_amount: counterAmount,
+          bid_amount: offerAmount,
         }]);
 
       if (bidErr) {
@@ -215,17 +195,27 @@ export function DriverRadarDashboard({ userProfile }: { userProfile?: any }) {
               driverId: user?.id,
               driverName,
               driverPhone,
-              bidAmount: counterAmount,
+              bidAmount: offerAmount,
             }
           });
         }
       });
     } catch (gErr) {
-      console.warn('Counter offer insert notice:', gErr);
+      console.warn('Driver offer insert notice:', gErr);
     }
 
     setBiddedRequestIds((prev) => [...prev, reqId]);
-    triggerToast(`✓ Counter Offer of ₦${counterAmount.toLocaleString()} Sent to Passenger!`);
+    triggerToast(`✓ Offer of ₦${offerAmount.toLocaleString()} Sent to Passenger! Waiting for confirmation...`);
+  };
+
+  const handleAccept = async (request: any, finalPrice?: number) => {
+    const agreedFare = finalPrice || request.offeredFare || 2500;
+    await sendDriverOffer(request, agreedFare);
+  };
+
+  const handleCounterOffer = async (reqId: string, counterAmount: number, presetLabel?: string) => {
+    const targetReq = activeRequests.find(r => r.id === reqId) || { id: reqId, offeredFare: 2500 };
+    await sendDriverOffer(targetReq, counterAmount);
   };
 
   // Helper to generate a Real Test Request if database is empty
