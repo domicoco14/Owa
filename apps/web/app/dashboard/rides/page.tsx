@@ -676,8 +676,8 @@ export default function MyRides() {
                   {/* Right Column: Driver/Passenger Details & Negotiation Queue */}
                   <div className="space-y-6">
                     
-                    {/* DRIVER VIEW */}
-                    {isDriverView ? (
+                    {/* DRIVER VIEW (Active Trip Only) */}
+                    {(isDriverView && isAcceptedOrInProgress) ? (
                       <div className="space-y-4">
                         <div className="flex items-center gap-4 bg-emerald-50 p-4 rounded-2xl border border-emerald-200">
                           <div className="w-14 h-14 bg-emerald-600 text-white rounded-full flex items-center justify-center flex-shrink-0 font-black text-xl shadow-md uppercase">

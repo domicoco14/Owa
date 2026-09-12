@@ -265,6 +265,22 @@ export function DriverRadarDashboard({ userProfile }: { userProfile?: any }) {
       const driverVehicle = userProfile?.driverDetails?.vehicleMakeModel || 'Toyota Corolla';
       const driverPlate = userProfile?.driverDetails?.plateNumber || 'LSD-482AA';
 
+      const isDriverIdUuid = driverId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(driverId);
+      const isReqIdUuid = reqId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(reqId);
+
+      const dbBidPayload: any = {
+        driver_name: driverName,
+        driver_phone: driverPhone,
+        bid_amount: offerAmount,
+      };
+
+      if (isReqIdUuid) {
+        dbBidPayload.ride_request_id = reqId;
+      }
+      if (isDriverIdUuid) {
+        dbBidPayload.driver_id = driverId;
+      }
+
       const bidObject = {
         id: 'bid_' + Date.now(),
         ride_request_id: reqId,
@@ -277,12 +293,14 @@ export function DriverRadarDashboard({ userProfile }: { userProfile?: any }) {
       };
 
       // 1. Insert driver offer into Supabase Postgres table 'ride_bids' for 2-way passenger confirmation
-      const { error: bidErr } = await supabase
-        .from('ride_bids')
-        .insert([bidObject]);
+      if (isReqIdUuid) {
+        const { error: bidErr } = await supabase
+          .from('ride_bids')
+          .insert([dbBidPayload]);
 
-      if (bidErr) {
-        console.warn('Supabase ride_bids insert notice:', bidErr.message);
+        if (bidErr) {
+          console.warn('Supabase ride_bids insert notice:', bidErr.message);
+        }
       }
 
       // 2. Local storage persistence fallback for instant 2-way offline/dev mode
