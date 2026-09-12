@@ -311,7 +311,20 @@ export default function MyRides() {
       }
     }
 
-    setActiveRides(ridesList);
+    setActiveRides((previousRides) => ridesList.map((ride) => {
+      const previousRide = previousRides.find((previous) => previous.id === ride.id);
+      if (!previousRide || ride.status !== 'SEARCHING') return ride;
+
+      const mergedBids = [...(ride.counterBids || []), ...(previousRide.counterBids || [])];
+      const uniqueBids = mergedBids.filter((bid: any, index: number, bids: any[]) =>
+        bids.findIndex((candidate: any) =>
+          (bid.driverId && candidate.driverId === bid.driverId) ||
+          (candidate.driverName === bid.driverName && Number(candidate.counterPrice) === Number(bid.counterPrice))
+        ) === index
+      );
+
+      return uniqueBids.length > 0 ? { ...ride, counterBids: uniqueBids } : ride;
+    }));
     setLoading(false);
   };
 
