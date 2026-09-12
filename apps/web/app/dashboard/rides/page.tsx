@@ -298,22 +298,75 @@ export default function MyRides() {
   }, []);
 
   const handleAcceptDriverBid = async (rideId: string, bid: any) => {
+    const driverPhone = bid.driverPhone || '07014098126';
+    const driverVehicle = bid.driverVehicle || 'Toyota Corolla';
+    const driverPlate = bid.driverPlate || 'LSD-482AA';
+
     try {
       await supabase
         .from('ride_requests')
         .update({
           status: 'ACCEPTED',
-          accepted_driver_id: bid.driverId,
-          accepted_driver_name: bid.driverName,
-          accepted_driver_phone: bid.driverPhone || '07014098126',
-          accepted_driver_vehicle: bid.driverVehicle || null,
-          accepted_driver_plate: bid.driverPlate || null,
+          accepted_driver_id: bid.driverId || null,
+          accepted_driver_name: bid.driverName || 'Verified Driver',
+          accepted_driver_phone: driverPhone,
+          accepted_driver_vehicle: driverVehicle,
+          accepted_driver_plate: driverPlate,
           accepted_fare: bid.counterPrice,
           updated_at: new Date().toISOString()
         })
         .eq('id', rideId);
     } catch (err) {
       console.warn('Accept bid DB update notice:', err);
+    }
+
+    // Broadcast passenger accept event across Realtime channel
+    try {
+      const channel = supabase.channel('my-rides-realtime');
+      channel.subscribe((status) => {
+        if (status === 'SUBSCRIBED') {
+          channel.send({
+            type: 'broadcast',
+            event: 'passenger_accepted_bid',
+            payload: {
+              rideId,
+              driverId: bid.driverId,
+              driverName: bid.driverName,
+              counterPrice: bid.counterPrice,
+              driverPhone,
+              driverVehicle,
+              driverPlate
+            }
+          });
+        }
+      });
+    } catch (e) {
+      console.warn('Broadcast passenger accept notice:', e);
+    }
+
+    // Clean up local persistence so status stays ACCEPTED
+    if (typeof window !== 'undefined') {
+      try {
+        const storedReqs = localStorage.getItem('owa_active_ride_requests');
+        if (storedReqs) {
+          const parsed = JSON.parse(storedReqs);
+          const updated = parsed.map((r: any) => r.id === rideId ? {
+            ...r,
+            status: 'ACCEPTED',
+            accepted_driver_id: bid.driverId,
+            accepted_driver_name: bid.driverName,
+            accepted_driver_phone: driverPhone,
+            accepted_driver_vehicle: driverVehicle,
+            accepted_driver_plate: driverPlate,
+            accepted_fare: bid.counterPrice,
+            fareAmount: bid.counterPrice,
+            counterBids: []
+          } : r);
+          localStorage.setItem('owa_active_ride_requests', JSON.stringify(updated));
+        }
+      } catch (e) {
+        console.warn('Local storage accept sync notice:', e);
+      }
     }
 
     setActiveRides((prev) => 
@@ -323,9 +376,9 @@ export default function MyRides() {
         fareAmount: bid.counterPrice, 
         acceptedDriverId: bid.driverId,
         driverName: bid.driverName,
-        driverPhone: bid.driverPhone,
-        driverVehicle: bid.driverVehicle,
-        driverPlate: bid.driverPlate,
+        driverPhone: driverPhone,
+        driverVehicle: driverVehicle,
+        driverPlate: driverPlate,
         counterBids: [] 
       } : r)
     );

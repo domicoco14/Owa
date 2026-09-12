@@ -93,13 +93,46 @@ export function DriverRadarDashboard({ userProfile }: { userProfile?: any }) {
     }
   };
 
+  const loadActiveAcceptedRide = async () => {
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      const realDriverId = user?.id || (typeof window !== 'undefined' ? localStorage.getItem('owa_driver_id') : null);
+
+      if (realDriverId) {
+        const { data: acceptedData } = await supabase
+          .from('ride_requests')
+          .select('*')
+          .eq('accepted_driver_id', realDriverId)
+          .in('status', ['ACCEPTED', 'IN_PROGRESS'])
+          .order('updated_at', { ascending: false })
+          .limit(1);
+
+        if (acceptedData && acceptedData.length > 0) {
+          const r = acceptedData[0];
+          setAcceptedRide({
+            id: r.id,
+            passengerName: r.passenger_name || 'Passenger',
+            pickupAddress: r.pickup_address,
+            dropoffAddress: r.dropoff_address,
+            agreedPrice: Number(r.accepted_fare || r.offered_fare),
+            status: r.status
+          });
+        }
+      }
+    } catch (e) {
+      console.warn('Error loading active accepted ride for driver:', e);
+    }
+  };
+
   useEffect(() => {
     loadRealRideRequests();
     loadDriverStats();
+    loadActiveAcceptedRide();
 
     // 3-second Auto Polling Backup for zero latency radar feed
     const pollInterval = setInterval(() => {
       loadRealRideRequests();
+      loadActiveAcceptedRide();
     }, 3000);
 
     // Subscribe to Supabase Realtime Postgres Changes on ride_requests
@@ -124,9 +157,16 @@ export function DriverRadarDashboard({ userProfile }: { userProfile?: any }) {
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'ride_requests' }, async (payload) => {
         if (payload.new) {
           const { data: { user } } = await supabase.auth.getUser();
-          const currentUserId = user?.id;
+          const currentUserId = user?.id || (typeof window !== 'undefined' ? localStorage.getItem('owa_driver_id') : null);
+          const currentDriverName = userProfile?.fullName || userProfile?.name;
 
-          if (payload.new.status === 'ACCEPTED' && (payload.new.accepted_driver_id === currentUserId || payload.new.accepted_driver_name === (userProfile?.fullName || userProfile?.name))) {
+          const isTargetDriver = 
+            (currentUserId && payload.new.accepted_driver_id === currentUserId) ||
+            (currentDriverName && payload.new.accepted_driver_name === currentDriverName) ||
+            biddedRequestIds.includes(payload.new.id) ||
+            sentBids[payload.new.id] !== undefined;
+
+          if (payload.new.status === 'ACCEPTED' && isTargetDriver) {
             setAcceptedRide({
               id: payload.new.id,
               passengerName: payload.new.passenger_name || 'Passenger',
@@ -146,18 +186,37 @@ export function DriverRadarDashboard({ userProfile }: { userProfile?: any }) {
           }
         }
       })
+      .on('broadcast', { event: 'passenger_accepted_bid' }, (payload: any) => {
+        const data = payload.payload;
+        if (data && data.rideId) {
+          const isTarget = biddedRequestIds.includes(data.rideId) || sentBids[data.rideId] !== undefined;
+          if (isTarget) {
+            setAcceptedRide({
+              id: data.rideId,
+              passengerName: data.passengerName || 'Passenger',
+              pickupAddress: data.pickupAddress || 'Lagos, Nigeria',
+              dropoffAddress: data.dropoffAddress || 'Lagos, Nigeria',
+              agreedPrice: Number(data.counterPrice || data.fare || 2500),
+              status: 'ACCEPTED'
+            });
+            triggerToast('🎉 Passenger accepted your offer! Trip is locked in.');
+            setActiveRequests((prev) => prev.filter(r => r.id !== data.rideId));
+          }
+        }
+      })
       .subscribe();
 
     return () => {
       clearInterval(pollInterval);
       supabase.removeChannel(channel);
     };
-  }, []);
+  }, [biddedRequestIds, sentBids]);
 
   const sendDriverOffer = async (request: any, offerAmount: number) => {
     const reqId = request.id;
     setCounterSentId(reqId);
     setSentBids((prev) => ({ ...prev, [reqId]: offerAmount }));
+    setBiddedRequestIds((prev) => Array.from(new Set([...prev, reqId])));
 
     try {
       const { data: { user } } = await supabase.auth.getUser();
@@ -165,25 +224,68 @@ export function DriverRadarDashboard({ userProfile }: { userProfile?: any }) {
       const meta = user?.user_metadata || session?.user?.user_metadata || {};
       const localCache = typeof window !== 'undefined' ? JSON.parse(localStorage.getItem(`owa_user_profile_${user?.id}`) || localStorage.getItem('owa_user_profile') || '{}') : {};
 
+      const driverId = user?.id || (typeof window !== 'undefined' ? (localStorage.getItem('owa_driver_id') || (() => { const id = 'drv_' + Date.now(); localStorage.setItem('owa_driver_id', id); return id; })()) : null);
       const driverName = userProfile?.fullName || userProfile?.name || meta.full_name || meta.fullName || session?.user?.email?.split('@')[0] || 'Verified Driver';
       const driverPhone = userProfile?.phoneNumber || userProfile?.phone || meta.phoneNumber || meta.phone || meta.phone_number || localCache.phoneNumber || localCache.phone || '';
+      const driverVehicle = userProfile?.driverDetails?.vehicleMakeModel || 'Toyota Corolla';
+      const driverPlate = userProfile?.driverDetails?.plateNumber || 'LSD-482AA';
 
-      // Insert driver offer into Supabase Postgres table 'ride_bids' for 2-way passenger confirmation
+      const bidObject = {
+        id: 'bid_' + Date.now(),
+        ride_request_id: reqId,
+        driver_id: driverId,
+        driver_name: driverName,
+        driver_phone: driverPhone,
+        driver_vehicle: driverVehicle,
+        driver_plate: driverPlate,
+        bid_amount: offerAmount,
+      };
+
+      // 1. Insert driver offer into Supabase Postgres table 'ride_bids' for 2-way passenger confirmation
       const { error: bidErr } = await supabase
         .from('ride_bids')
-        .insert([{
-          ride_request_id: reqId,
-          driver_id: user?.id || null,
-          driver_name: driverName,
-          driver_phone: driverPhone,
-          bid_amount: offerAmount,
-        }]);
+        .insert([bidObject]);
 
       if (bidErr) {
         console.warn('Supabase ride_bids insert notice:', bidErr.message);
       }
 
-      // Broadcast Realtime Counter Offer Notice to Passengers
+      // 2. Local storage persistence fallback for instant 2-way offline/dev mode
+      if (typeof window !== 'undefined') {
+        const storedBids = JSON.parse(localStorage.getItem(`owa_ride_bids_${reqId}`) || '[]');
+        localStorage.setItem(`owa_ride_bids_${reqId}`, JSON.stringify([...storedBids, {
+          ...bidObject,
+          counterPrice: offerAmount,
+          driverName,
+          driverPhone,
+          driverId,
+          driverVehicle,
+          driverPlate
+        }]));
+
+        const activeReqs = JSON.parse(localStorage.getItem('owa_active_ride_requests') || '[]');
+        const updatedReqs = activeReqs.map((r: any) => {
+          if (r.id === reqId) {
+            const currentBids = r.counterBids || [];
+            return {
+              ...r,
+              counterBids: [...currentBids, {
+                id: bidObject.id,
+                driverName,
+                driverPhone,
+                counterPrice: offerAmount,
+                driverId,
+                driverVehicle,
+                driverPlate
+              }]
+            };
+          }
+          return r;
+        });
+        localStorage.setItem('owa_active_ride_requests', JSON.stringify(updatedReqs));
+      }
+
+      // 3. Broadcast Realtime Counter Offer Notice to Passengers
       const channel = supabase.channel('my-rides-realtime');
       channel.subscribe((status) => {
         if (status === 'SUBSCRIBED') {
@@ -192,9 +294,11 @@ export function DriverRadarDashboard({ userProfile }: { userProfile?: any }) {
             event: 'driver_counter_offer',
             payload: {
               rideRequestId: reqId,
-              driverId: user?.id,
+              driverId,
               driverName,
               driverPhone,
+              driverVehicle,
+              driverPlate,
               bidAmount: offerAmount,
             }
           });
@@ -204,7 +308,6 @@ export function DriverRadarDashboard({ userProfile }: { userProfile?: any }) {
       console.warn('Driver offer insert notice:', gErr);
     }
 
-    setBiddedRequestIds((prev) => [...prev, reqId]);
     triggerToast(`✓ Offer of ₦${offerAmount.toLocaleString()} Sent to Passenger! Waiting for confirmation...`);
   };
 
