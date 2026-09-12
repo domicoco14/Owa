@@ -399,9 +399,12 @@ export default function BookRide() {
 
       // 3. Local persistence fallback for offline dev & instant UI rendering
       if (typeof window !== 'undefined' && insertedRow) {
+        const fallbackId = (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : 'a1b2c3d4-e5f6-7890-1234-567890abcdef';
+        const rideId = insertedRow.id || fallbackId;
         const rideObject = {
-          id: insertedRow.id || ('ride_' + Date.now()),
+          id: rideId,
           ...insertedRow,
+          id: rideId,
           created_at: insertedRow.created_at || new Date().toISOString()
         };
         const existing = JSON.parse(localStorage.getItem('owa_active_ride_requests') || '[]');

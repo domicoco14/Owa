@@ -133,7 +133,27 @@ export default function MyRides() {
         dbRequests.forEach((r: any) => {
           const isAcceptedOrInProgress = r.status === 'ACCEPTED' || r.status === 'IN_PROGRESS';
           const isDriverView = activeMode === 'DRIVER';
-          const bidsForRide = (dbBids || []).filter(b => b.ride_request_id === r.id && Number(b.bid_amount) >= 0);
+          const dbBidsForRide = (dbBids || []).filter(b => b.ride_request_id === r.id && Number(b.bid_amount) >= 0);
+          const localBidsForRide = typeof window !== 'undefined' ? JSON.parse(localStorage.getItem(`owa_ride_bids_${r.id}`) || '[]') : [];
+
+          const mergedBidsMap = new Map();
+          [...dbBidsForRide, ...localBidsForRide].forEach((b: any) => {
+            const driverName = b.driver_name || b.driverName || 'Verified Driver';
+            const price = Number(b.bid_amount || b.counterPrice || 0);
+            const key = b.id || `${driverName}_${price}`;
+            if (price > 0 && !mergedBidsMap.has(key)) {
+              mergedBidsMap.set(key, {
+                id: b.id || key,
+                driverName,
+                driverPhone: (b.driver_phone || b.driverPhone) && !(b.driver_phone || b.driverPhone).includes('903 972') ? (b.driver_phone || b.driverPhone) : '',
+                counterPrice: price,
+                driverId: b.driver_id || b.driverId,
+                driverVehicle: b.driver_vehicle || b.driverVehicle || 'Toyota Corolla',
+                driverPlate: b.driver_plate || b.driverPlate || 'LSD-482AA',
+              });
+            }
+          });
+          const bidsForRide = Array.from(mergedBidsMap.values());
 
           const userProfileCache = typeof window !== 'undefined' ? JSON.parse(localStorage.getItem(`owa_user_profile_${realUserId}`) || localStorage.getItem('owa_user_profile') || '{}') : {};
           const loggedUserPhone = user?.user_metadata?.phoneNumber || user?.user_metadata?.phone || session?.user?.user_metadata?.phoneNumber || session?.user?.user_metadata?.phone || userProfileCache.phoneNumber || userProfileCache.phone || '';
@@ -180,13 +200,7 @@ export default function MyRides() {
             passengerName: r.passenger_name || 'Passenger',
             passengerPhone: resolvedPassengerPhone,
             acceptedDriverId: r.accepted_driver_id,
-            counterBids: bidsForRide.map(b => ({
-              id: b.id,
-              driverName: b.driver_name,
-              driverPhone: (b.driver_phone && !b.driver_phone.includes('903 972')) ? b.driver_phone : '',
-              counterPrice: Number(b.bid_amount),
-              driverId: b.driver_id,
-            })),
+            counterBids: bidsForRide,
             driverName: r.accepted_driver_name,
             driverPhone: resolvedDriverPhone,
             driverVehicle: r.accepted_driver_vehicle,
