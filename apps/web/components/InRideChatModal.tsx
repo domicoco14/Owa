@@ -146,7 +146,13 @@ export function InRideChatModal({
       });
 
     // Create Supabase Realtime Broadcast & Postgres Listener (Unique Modal Channel)
-    const channel = supabase.channel(`owa-chat-modal-${rideId}`, {
+    const channelName = `owa-chat-modal-${rideId}`;
+    try {
+      const existing = supabase.getChannels().find((c: any) => c.topic === `realtime:${channelName}`);
+      if (existing) supabase.removeChannel(existing);
+    } catch (e) {}
+
+    const channel = supabase.channel(channelName, {
       config: { broadcast: { self: true } }
     });
 

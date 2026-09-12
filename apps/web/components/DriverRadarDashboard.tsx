@@ -171,8 +171,14 @@ export function DriverRadarDashboard({ userProfile }: { userProfile?: any }) {
     }, 3000);
 
     // Subscribe to Supabase Realtime Postgres Changes on ride_requests
+    const channelName = 'driver-radar-db-sync';
+    try {
+      const existing = supabase.getChannels().find((c: any) => c.topic === `realtime:${channelName}`);
+      if (existing) supabase.removeChannel(existing);
+    } catch (e) {}
+
     const channel = supabase
-      .channel('driver-radar-db-sync')
+      .channel(channelName)
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'ride_requests' }, (payload) => {
         if (payload.new && payload.new.status === 'SEARCHING') {
           const newReq = {

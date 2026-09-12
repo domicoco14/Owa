@@ -71,7 +71,13 @@ export function PassengerTrackingMap({
 
     fetchUnread();
 
-    const channel = supabase.channel(`owa-passenger-track-${rideId}`);
+    const channelName1 = `owa-passenger-track-${rideId}`;
+    try {
+      const existing = supabase.getChannels().find((c: any) => c.topic === `realtime:${channelName1}`);
+      if (existing) supabase.removeChannel(existing);
+    } catch (e) {}
+
+    const channel = supabase.channel(channelName1);
 
     channel
       .on('broadcast', { event: 'chat_message' }, (payload: any) => {
@@ -123,8 +129,14 @@ export function PassengerTrackingMap({
       });
 
     // Realtime subscription for live location updates from driver
+    const channelName2 = `passenger-tracking-${driverId}`;
+    try {
+      const existing2 = supabase.getChannels().find((c: any) => c.topic === `realtime:${channelName2}`);
+      if (existing2) supabase.removeChannel(existing2);
+    } catch (e) {}
+
     const channel = supabase
-      .channel(`passenger-tracking-${driverId}`)
+      .channel(channelName2)
       .on(
         'postgres_changes',
         {

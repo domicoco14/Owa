@@ -81,7 +81,13 @@ export function DriverNavigationMap({
 
     fetchUnread();
 
-    const channel = supabase.channel(`owa-driver-nav-${rideId}`);
+    const channelName = `owa-driver-nav-${rideId}`;
+    try {
+      const existing = supabase.getChannels().find((c: any) => c.topic === `realtime:${channelName}`);
+      if (existing) supabase.removeChannel(existing);
+    } catch (e) {}
+
+    const channel = supabase.channel(channelName);
 
     channel
       .on('broadcast', { event: 'chat_message' }, (payload: any) => {

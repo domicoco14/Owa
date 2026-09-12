@@ -290,8 +290,14 @@ export default function MyRides() {
     });
 
     // Subscribe to Supabase Postgres Realtime & Broadcast on my-rides-realtime
+    const channelName = 'my-rides-realtime';
+    try {
+      const existing = supabase.getChannels().find((c: any) => c.topic === `realtime:${channelName}`);
+      if (existing) supabase.removeChannel(existing);
+    } catch (e) {}
+
     const channel = supabase
-      .channel('my-rides-realtime')
+      .channel(channelName)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'ride_requests' }, () => {
         fetchRides();
       })
