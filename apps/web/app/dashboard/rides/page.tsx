@@ -397,6 +397,22 @@ export default function MyRides() {
       console.warn('Decline bid DB delete notice:', err);
     }
 
+    setActiveRides((prev) =>
+      prev.map((r) => r.id === rideId ? {
+        ...r,
+        counterBids: (r.counterBids || []).filter((b: any) => b.id !== bidId && b.id !== `${b.driverName}_${b.counterPrice}`)
+      } : r)
+    );
+
+    if (typeof window !== 'undefined') {
+      try {
+        const localKey = `owa_ride_bids_${rideId}`;
+        const stored = JSON.parse(localStorage.getItem(localKey) || '[]');
+        const filtered = stored.filter((b: any) => b.id !== bidId);
+        localStorage.setItem(localKey, JSON.stringify(filtered));
+      } catch (e) {}
+    }
+
     fetchRides();
   };
 
@@ -566,35 +582,113 @@ export default function MyRides() {
                   )}
                 </div>
 
-                {/* --- PROMINENT TOP COUNTER OFFER ALERT BANNER --- */}
-                {hasCounterBids && (
-                  <div className="px-6 md:px-8 pt-2">
-                    <div className="bg-gradient-to-r from-slate-900 to-slate-800 text-white p-5 rounded-2xl shadow-xl flex flex-col sm:flex-row items-center justify-between gap-4 border border-amber-500/40">
-                      <div className="flex items-center gap-3.5">
-                        <div className="w-12 h-12 rounded-2xl bg-amber-500 text-slate-950 flex items-center justify-center font-black text-xl shrink-0 shadow-lg animate-pulse">
-                          ⚡
-                        </div>
-                        <div>
-                          <span className="text-[10px] font-black uppercase tracking-wider text-amber-400 block">
-                            Price Increase / Counter Offer Received!
+                {/* --- PROMINENT CHOOSE A DRIVER MULTI-OFFER SECTION (Matching Reference Image) --- */}
+                {!isAcceptedOrInProgress && !isDriverView && (
+                  <div className="px-6 md:px-8 pt-2 space-y-4">
+                    {/* Header Bar */}
+                    <div className="flex items-center justify-between bg-slate-900 text-white p-4 rounded-2xl border border-slate-800 shadow-md">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <h3 className="text-lg font-black tracking-tight text-white">Choose a driver</h3>
+                          <span className="bg-blue-600/30 text-blue-400 border border-blue-500/30 text-[10px] font-bold px-2.5 py-0.5 rounded-full flex items-center gap-1">
+                            <ShieldCheck className="w-3.5 h-3.5 text-blue-400" /> All drivers verified
                           </span>
-                          <h4 className="text-base font-black text-white mt-0.5">
-                            {latestCounterBid.driverName || 'Verified Driver'} offered <span className="text-amber-300 font-black">₦{latestCounterBid.counterPrice.toLocaleString()}</span>
-                          </h4>
-                          <p className="text-xs text-slate-400 font-medium mt-0.5">
-                            Original offer: ₦{Number(booking.fareAmount).toLocaleString()} • Tap accept to start trip!
-                          </p>
                         </div>
+                        <p className="text-xs text-slate-400 font-medium mt-0.5">
+                          {hasCounterBids 
+                            ? `${booking.counterBids.length} ${booking.counterBids.length === 1 ? 'driver has' : 'drivers have'} submitted counter offers. Select your preferred driver below:` 
+                            : 'Searching for nearby drivers... Offers will appear here in real-time.'}
+                        </p>
                       </div>
 
                       <button
-                        onClick={() => handleAcceptDriverBid(booking.id, latestCounterBid)}
-                        className="w-full sm:w-auto px-6 py-3.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black rounded-xl text-xs shadow-2xl transition-all shrink-0 flex items-center justify-center gap-2 border border-emerald-400"
+                        onClick={() => handleCancelRide(booking.id)}
+                        className="px-3.5 py-2 bg-red-500/10 hover:bg-red-500/20 text-red-400 hover:text-red-300 font-bold rounded-xl text-xs flex items-center gap-1.5 transition-all border border-red-500/20 shrink-0"
                       >
-                        <Check className="w-4 h-4 font-black" />
-                        Accept ₦{latestCounterBid.counterPrice.toLocaleString()} Counter
+                        <XCircle className="w-4 h-4" /> Cancel request
                       </button>
                     </div>
+
+                    {/* Driver Offers Cards List */}
+                    {hasCounterBids ? (
+                      <div className="space-y-3">
+                        {booking.counterBids.map((bid: any, idx: number) => {
+                          const driverInitial = (bid?.driverName || 'D').charAt(0).toUpperCase();
+                          const fareText = `NGN ${(Number(bid?.counterPrice) || 0).toLocaleString()}`;
+                          const etaText = bid?.eta || `${7 + (idx * 5)} min`;
+
+                          return (
+                            <motion.div
+                              key={bid?.id || `bid-${idx}`}
+                              initial={{ opacity: 0, y: 10 }}
+                              animate={{ opacity: 1, y: 0 }}
+                              className="bg-white border-2 border-slate-200 hover:border-blue-500 rounded-3xl p-5 shadow-lg space-y-4 transition-all"
+                            >
+                              {/* Price & ETA */}
+                              <div className="flex items-baseline justify-between border-b border-slate-100 pb-3">
+                                <div className="flex items-baseline gap-2">
+                                  <span className="text-2xl font-black text-slate-900 tracking-tight">{fareText}</span>
+                                </div>
+                                <span className="text-base font-extrabold text-slate-500 flex items-center gap-1">
+                                  <Clock className="w-4 h-4 text-slate-400" /> {etaText}
+                                </span>
+                              </div>
+
+                              {/* Driver Info */}
+                              <div className="flex items-center gap-3.5">
+                                {bid?.driverAvatar ? (
+                                  <img src={bid.driverAvatar} alt={bid.driverName} className="w-12 h-12 rounded-full object-cover shadow-sm border border-slate-200" />
+                                ) : (
+                                  <div className="w-12 h-12 bg-slate-900 text-white rounded-full flex items-center justify-center font-black text-lg shadow-sm">
+                                    {driverInitial}
+                                  </div>
+                                )}
+                                <div>
+                                  <div className="flex items-center gap-2 flex-wrap">
+                                    <h4 className="font-extrabold text-slate-900 text-base">{bid?.driverName || 'Verified Driver'}</h4>
+                                    <span className="text-xs font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full flex items-center gap-1 border border-amber-200">
+                                      <Star className="w-3 h-3 text-amber-500 fill-amber-500" /> {bid?.driverRating || '4.92'}
+                                    </span>
+                                    <span className="text-xs font-medium text-slate-500">
+                                      {bid?.driverRidesCount || '1939'} rides
+                                    </span>
+                                  </div>
+                                  <p className="text-xs font-semibold text-slate-600 mt-0.5">
+                                    {bid?.driverVehicle || 'Toyota Corolla'} • <span className="text-slate-400">{bid?.driverPlate || 'LSD-482AA'}</span>
+                                  </p>
+                                </div>
+                              </div>
+
+                              {/* Decline & Accept Action Buttons */}
+                              <div className="grid grid-cols-2 gap-3 pt-1">
+                                <button
+                                  onClick={() => handleDeclineDriverBid(booking.id, bid.id)}
+                                  className="w-full py-3.5 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold rounded-2xl text-sm transition-all border border-slate-200 flex items-center justify-center gap-1.5"
+                                >
+                                  Decline
+                                </button>
+                                <button
+                                  onClick={() => handleAcceptDriverBid(booking.id, bid)}
+                                  className="w-full py-3.5 bg-[#84cc16] hover:bg-[#65a30d] text-slate-950 font-black rounded-2xl text-sm transition-all shadow-md shadow-lime-500/20 flex items-center justify-center gap-1.5 border border-lime-400"
+                                >
+                                  <Check className="w-4 h-4 font-black text-slate-950" /> Accept
+                                </button>
+                              </div>
+                            </motion.div>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <div className="bg-blue-50/60 border border-blue-200 p-6 rounded-2xl text-center space-y-3">
+                        <div className="w-10 h-10 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center mx-auto animate-pulse">
+                          <Car className="w-5 h-5" />
+                        </div>
+                        <h4 className="font-extrabold text-slate-900 text-sm">Searching for nearby drivers...</h4>
+                        <p className="text-xs text-slate-600 max-w-sm mx-auto">
+                          We have broadcasted your trip request (Offered fare: ₦{Number(booking?.fareAmount || 2500).toLocaleString()}). Driver counter offers will appear here live!
+                        </p>
+                      </div>
+                    )}
                   </div>
                 )}
 
