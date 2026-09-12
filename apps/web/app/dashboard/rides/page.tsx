@@ -43,6 +43,21 @@ export default function MyRides() {
     }, 6000);
   };
 
+  const handleViewBids = async () => {
+    const rideId = bidToast?.rideId;
+    setBidToast(null);
+    await fetchRides();
+
+    if (rideId && typeof document !== 'undefined') {
+      window.setTimeout(() => {
+        document.getElementById(`ride-${rideId}`)?.scrollIntoView({
+          behavior: 'smooth',
+          block: 'center',
+        });
+      }, 100);
+    }
+  };
+
   const fetchRides = async () => {
     let ridesList: any[] = [];
 
@@ -487,7 +502,7 @@ export default function MyRides() {
               </p>
             </div>
             <button
-              onClick={() => setBidToast(null)}
+              onClick={handleViewBids}
               className="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white text-xs font-extrabold rounded-xl shrink-0"
             >
               View Bids
@@ -545,6 +560,7 @@ export default function MyRides() {
             return (
               <motion.div 
                 key={booking.id}
+                id={`ride-${booking.id}`}
                 initial={{ opacity: 0, y: 15 }}
                 animate={{ opacity: 1, y: 0 }}
                 className="bg-white rounded-3xl shadow-sm border border-slate-100 overflow-hidden space-y-6"
