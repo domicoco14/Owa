@@ -26,6 +26,22 @@ export default function MyRides() {
   const [counterAmounts, setCounterAmounts] = useState<Record<string, string>>({});
 
   const addBidToRide = (rideId: string, bid: any) => {
+    if (typeof window !== 'undefined') {
+      try {
+        const localKey = `owa_ride_bids_${rideId}`;
+        const storedBids = JSON.parse(localStorage.getItem(localKey) || '[]');
+        const alreadyStored = storedBids.some((storedBid: any) =>
+          (bid.driverId && storedBid.driverId === bid.driverId) ||
+          (storedBid.driverName === bid.driverName && Number(storedBid.counterPrice) === Number(bid.counterPrice))
+        );
+        if (!alreadyStored) {
+          localStorage.setItem(localKey, JSON.stringify([bid, ...storedBids]));
+        }
+      } catch (error) {
+        console.warn('Local bid persistence notice:', error);
+      }
+    }
+
     setActiveRides((previousRides) => previousRides.map((ride) => {
       if (ride.id !== rideId || ride.status !== 'SEARCHING') return ride;
       const existingBids = ride.counterBids || [];
