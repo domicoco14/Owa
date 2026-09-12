@@ -71,13 +71,15 @@ export default function MyRides() {
 
       if (activeMode === 'DRIVER') {
         // DRIVER MODE: Query accepted AND in-progress rides where this user is the driver
-        const { data } = await supabase
-          .from('ride_requests')
-          .select('*')
-          .eq('accepted_driver_id', realUserId)
-          .in('status', ['ACCEPTED', 'IN_PROGRESS'])
-          .order('created_at', { ascending: false });
-        dbRequests = data || [];
+        if (realUserId) {
+          const { data } = await supabase
+            .from('ride_requests')
+            .select('*')
+            .eq('accepted_driver_id', realUserId)
+            .in('status', ['ACCEPTED', 'IN_PROGRESS'])
+            .order('created_at', { ascending: false });
+          dbRequests = data || [];
+        }
 
         if (dbRequests.length === 0) {
           const { data: latestDriverAny } = await supabase
@@ -91,7 +93,7 @@ export default function MyRides() {
         }
       } else {
         // PASSENGER MODE: Query searching, accepted, and in-progress rides requested by this passenger
-        if (validTargetIds.length > 0) {
+        if (realUserId && validTargetIds.length > 0) {
           const { data } = await supabase
             .from('ride_requests')
             .select('*')
@@ -99,11 +101,19 @@ export default function MyRides() {
             .in('status', ['SEARCHING', 'ACCEPTED', 'IN_PROGRESS'])
             .order('created_at', { ascending: false });
           dbRequests = data || [];
-        } else {
+        } else if (realUserId) {
           const { data } = await supabase
             .from('ride_requests')
             .select('*')
             .eq('passenger_id', realUserId)
+            .in('status', ['SEARCHING', 'ACCEPTED', 'IN_PROGRESS'])
+            .order('created_at', { ascending: false });
+          dbRequests = data || [];
+        } else if (validTargetIds.length > 0) {
+          const { data } = await supabase
+            .from('ride_requests')
+            .select('*')
+            .in('id', validTargetIds)
             .in('status', ['SEARCHING', 'ACCEPTED', 'IN_PROGRESS'])
             .order('created_at', { ascending: false });
           dbRequests = data || [];
