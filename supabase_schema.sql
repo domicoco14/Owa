@@ -23,12 +23,22 @@ CREATE TABLE IF NOT EXISTS public.ride_requests (
     accepted_driver_vehicle TEXT,
     accepted_driver_plate TEXT,
     accepted_fare NUMERIC,
+    selected_driver_id UUID,
+    selected_driver_name TEXT,
+    negotiation_fare NUMERIC,
+    passenger_accepted BOOLEAN NOT NULL DEFAULT false,
+    driver_accepted BOOLEAN NOT NULL DEFAULT false,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 -- Ensure passenger_phone column exists if table was created previously
 ALTER TABLE public.ride_requests ADD COLUMN IF NOT EXISTS passenger_phone TEXT;
+ALTER TABLE public.ride_requests ADD COLUMN IF NOT EXISTS selected_driver_id UUID;
+ALTER TABLE public.ride_requests ADD COLUMN IF NOT EXISTS selected_driver_name TEXT;
+ALTER TABLE public.ride_requests ADD COLUMN IF NOT EXISTS negotiation_fare NUMERIC;
+ALTER TABLE public.ride_requests ADD COLUMN IF NOT EXISTS passenger_accepted BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE public.ride_requests ADD COLUMN IF NOT EXISTS driver_accepted BOOLEAN NOT NULL DEFAULT false;
 
 -- Remove strict foreign key constraints to allow flexible user auth IDs
 ALTER TABLE public.ride_requests DROP CONSTRAINT IF EXISTS ride_requests_passenger_id_fkey;

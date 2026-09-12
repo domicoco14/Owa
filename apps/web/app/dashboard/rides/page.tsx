@@ -15,6 +15,7 @@ export default function MyRides() {
   const [currentMode, setCurrentMode] = useState<'PASSENGER' | 'DRIVER'>('PASSENGER');
   const [userId, setUserId] = useState<string | null>(null);
   const [bidToast, setBidToast] = useState<{ driverName: string; amount: number; rideId: string } | null>(null);
+  const [counterAmounts, setCounterAmounts] = useState<Record<string, string>>({});
 
   const triggerBidNotice = (driverName: string, amount: number, rideId: string) => {
     setBidToast({ driverName, amount, rideId });
@@ -193,6 +194,11 @@ export default function MyRides() {
             passengerName: r.passenger_name || 'Passenger',
             passengerPhone: resolvedPassengerPhone,
             acceptedDriverId: r.accepted_driver_id,
+            selectedDriverId: r.selected_driver_id,
+            selectedDriverName: r.selected_driver_name,
+            negotiationFare: r.negotiation_fare,
+            passengerAccepted: r.passenger_accepted === true,
+            driverAccepted: r.driver_accepted === true,
             counterBids: bidsForRide,
             driverName: r.accepted_driver_name,
             driverPhone: resolvedDriverPhone,
@@ -321,13 +327,11 @@ export default function MyRides() {
       await supabase
         .from('ride_requests')
         .update({
-          status: 'ACCEPTED',
-          accepted_driver_id: bid.driverId || null,
-          accepted_driver_name: bid.driverName || 'Verified Driver',
-          accepted_driver_phone: driverPhone,
-          accepted_driver_vehicle: driverVehicle,
-          accepted_driver_plate: driverPlate,
-          accepted_fare: bid.counterPrice,
+          selected_driver_id: bid.driverId || null,
+          selected_driver_name: bid.driverName || 'Verified Driver',
+          negotiation_fare: bid.counterPrice,
+          passenger_accepted: true,
+          driver_accepted: false,
           updated_at: new Date().toISOString()
         })
         .eq('id', rideId);
@@ -337,7 +341,7 @@ export default function MyRides() {
 
     // Broadcast passenger accept event across Realtime channel
     try {
-      const tempChannel = supabase.channel(`broadcast-accept-${Date.now()}`);
+      const tempChannel = supabase.channel('driver-radar-db-sync');
       tempChannel.subscribe((status) => {
         if (status === 'SUBSCRIBED') {
           tempChannel.send({
@@ -362,7 +366,7 @@ export default function MyRides() {
       console.warn('Broadcast passenger accept notice:', e);
     }
 
-    // Clean up local persistence so status stays ACCEPTED
+    // Keep the ride searching until the selected driver confirms the same price.
     if (typeof window !== 'undefined') {
       try {
         const storedReqs = localStorage.getItem('owa_active_ride_requests');
@@ -370,15 +374,12 @@ export default function MyRides() {
           const parsed = JSON.parse(storedReqs);
           const updated = parsed.map((r: any) => r.id === rideId ? {
             ...r,
-            status: 'ACCEPTED',
-            accepted_driver_id: bid.driverId,
-            accepted_driver_name: bid.driverName,
-            accepted_driver_phone: driverPhone,
-            accepted_driver_vehicle: driverVehicle,
-            accepted_driver_plate: driverPlate,
-            accepted_fare: bid.counterPrice,
-            fareAmount: bid.counterPrice,
-            counterBids: []
+            selected_driver_id: bid.driverId,
+            selected_driver_name: bid.driverName,
+            negotiation_fare: bid.counterPrice,
+            passenger_accepted: true,
+            driver_accepted: false,
+            fareAmount: bid.counterPrice
           } : r);
           localStorage.setItem('owa_active_ride_requests', JSON.stringify(updated));
         }
@@ -390,16 +391,42 @@ export default function MyRides() {
     setActiveRides((prev) => 
       prev.map((r) => r.id === rideId ? { 
         ...r, 
-        status: 'ACCEPTED', 
-        fareAmount: bid.counterPrice, 
-        acceptedDriverId: bid.driverId,
-        driverName: bid.driverName,
-        driverPhone: driverPhone,
-        driverVehicle: driverVehicle,
-        driverPlate: driverPlate,
-        counterBids: [] 
+        selectedDriverId: bid.driverId,
+        selectedDriverName: bid.driverName,
+        negotiationFare: bid.counterPrice,
+        passengerAccepted: true,
+        driverAccepted: false,
+        fareAmount: bid.counterPrice
       } : r)
     );
+  };
+
+  const handleCounterDriverBid = async (rideId: string, bid: any) => {
+    const amount = Number(counterAmounts[bid.id] || 0);
+    if (!amount || amount < 500) return;
+
+    await supabase
+      .from('ride_requests')
+      .update({
+        selected_driver_id: bid.driverId || null,
+        selected_driver_name: bid.driverName || 'Verified Driver',
+        negotiation_fare: amount,
+        passenger_accepted: true,
+        driver_accepted: false,
+        updated_at: new Date().toISOString()
+      })
+      .eq('id', rideId);
+
+    setActiveRides((prev) => prev.map((ride) => ride.id === rideId ? {
+      ...ride,
+      selectedDriverId: bid.driverId,
+      selectedDriverName: bid.driverName,
+      negotiationFare: amount,
+      passengerAccepted: true,
+      driverAccepted: false,
+      fareAmount: amount
+    } : ride));
+    fetchRides();
   };
 
   const handleDeclineDriverBid = async (rideId: string, bidId: string) => {
@@ -632,6 +659,7 @@ export default function MyRides() {
                           const driverInitial = (bid?.driverName || 'D').charAt(0).toUpperCase();
                           const fareText = `NGN ${(Number(bid?.counterPrice) || 0).toLocaleString()}`;
                           const etaText = bid?.eta || `${7 + (idx * 5)} min`;
+                          const isSelectedBid = booking.selectedDriverName === bid.driverName || booking.selectedDriverId === bid.driverId;
 
                           return (
                             <motion.div
@@ -676,15 +704,35 @@ export default function MyRides() {
                               </div>
 
                               {/* Decline & Accept Action Buttons */}
+                              <div className="flex flex-col sm:flex-row gap-2 pt-1">
+                                <input
+                                  type="number"
+                                  min="500"
+                                  step="100"
+                                  placeholder="Your price"
+                                  value={counterAmounts[bid.id] || ''}
+                                  onChange={(event) => setCounterAmounts((prev) => ({ ...prev, [bid.id]: event.target.value }))}
+                                  className="w-full sm:w-40 px-3 py-3 bg-slate-50 border border-slate-200 rounded-2xl text-sm font-bold text-slate-900 outline-none focus:ring-2 focus:ring-blue-500"
+                                />
+                                <button
+                                  onClick={() => handleCounterDriverBid(booking.id, bid)}
+                                  disabled={Boolean(booking.selectedDriverName) && !isSelectedBid || !Number(counterAmounts[bid.id])}
+                                  className="w-full py-3.5 bg-slate-900 hover:bg-slate-800 disabled:opacity-40 text-white font-bold rounded-2xl text-sm transition-all"
+                                >
+                                  Counter this driver
+                                </button>
+                              </div>
                               <div className="grid grid-cols-2 gap-3 pt-1">
                                 <button
                                   onClick={() => handleDeclineDriverBid(booking.id, bid.id)}
+                                  disabled={Boolean(booking.selectedDriverName) && !isSelectedBid}
                                   className="w-full py-3.5 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold rounded-2xl text-sm transition-all border border-slate-200 flex items-center justify-center gap-1.5"
                                 >
                                   Decline
                                 </button>
                                 <button
                                   onClick={() => handleAcceptDriverBid(booking.id, bid)}
+                                  disabled={Boolean(booking.selectedDriverName) && !isSelectedBid}
                                   className="w-full py-3.5 bg-[#84cc16] hover:bg-[#65a30d] text-slate-950 font-black rounded-2xl text-sm transition-all shadow-md shadow-lime-500/20 flex items-center justify-center gap-1.5 border border-lime-400"
                                 >
                                   <Check className="w-4 h-4 font-black text-slate-950" /> Accept

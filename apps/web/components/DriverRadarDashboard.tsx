@@ -33,6 +33,8 @@ export function DriverRadarDashboard({ userProfile }: { userProfile?: any }) {
   const [customAmounts, setCustomAmounts] = useState<Record<string, string>>({});
   const [sentBids, setSentBids] = useState<Record<string, number>>({});
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [currentDriverId, setCurrentDriverId] = useState<string | null>(null);
+  const [currentDriverName, setCurrentDriverName] = useState('');
 
   const biddedIdsRef = useRef<string[]>([]);
   const sentBidsRef = useRef<Record<string, number>>({});
@@ -55,6 +57,11 @@ export function DriverRadarDashboard({ userProfile }: { userProfile?: any }) {
   // Fetch SEARCHING ride requests directly from Supabase Postgres with local storage fallback
   const loadRealRideRequests = async () => {
     try {
+      const { data: { user } } = await supabase.auth.getUser();
+      const driverName = userProfile?.fullName || userProfile?.name || user?.user_metadata?.full_name || user?.email?.split('@')[0] || 'Verified Driver';
+      setCurrentDriverId(user?.id || (typeof window !== 'undefined' ? localStorage.getItem('owa_driver_id') : null));
+      setCurrentDriverName(driverName);
+
       let requestsList: any[] = [];
       const { data: dbRequests } = await supabase
         .from('ride_requests')
@@ -71,6 +78,10 @@ export function DriverRadarDashboard({ userProfile }: { userProfile?: any }) {
           distanceKm: 4.2,
           durationMins: 15,
           offeredFare: Number(r.offered_fare),
+          selectedDriverId: r.selected_driver_id,
+          selectedDriverName: r.selected_driver_name,
+          negotiationFare: Number(r.negotiation_fare || 0),
+          passengerAccepted: r.passenger_accepted === true,
           status: r.status,
           createdAt: r.created_at,
         }));
@@ -91,6 +102,10 @@ export function DriverRadarDashboard({ userProfile }: { userProfile?: any }) {
                   distanceKm: 4.2,
                   durationMins: 15,
                   offeredFare: Number(r.offered_fare || r.fareAmount || 2500),
+                  selectedDriverId: r.selected_driver_id,
+                  selectedDriverName: r.selected_driver_name,
+                  negotiationFare: Number(r.negotiation_fare || 0),
+                  passengerAccepted: r.passenger_accepted === true,
                   status: 'SEARCHING',
                   createdAt: r.created_at || new Date().toISOString(),
                 });
@@ -232,16 +247,14 @@ export function DriverRadarDashboard({ userProfile }: { userProfile?: any }) {
         if (data && data.rideId) {
           const isTarget = biddedIdsRef.current.includes(data.rideId) || sentBidsRef.current[data.rideId] !== undefined;
           if (isTarget) {
-            setAcceptedRide({
-              id: data.rideId,
-              passengerName: data.passengerName || 'Passenger',
-              pickupAddress: data.pickupAddress || 'Lagos, Nigeria',
-              dropoffAddress: data.dropoffAddress || 'Lagos, Nigeria',
-              agreedPrice: Number(data.counterPrice || data.fare || 2500),
-              status: 'ACCEPTED'
-            });
-            triggerToast('🎉 Passenger accepted your offer! Trip is locked in.');
-            setActiveRequests((prev) => prev.filter(r => r.id !== data.rideId));
+            setActiveRequests((prev) => prev.map((request) => request.id === data.rideId ? {
+              ...request,
+              selectedDriverId: data.driverId,
+              selectedDriverName: data.driverName || currentDriverName,
+              negotiationFare: Number(data.counterPrice || data.fare || request.offeredFare),
+              passengerAccepted: true,
+            } : request));
+            triggerToast('Passenger accepted your price. Confirm the ride to lock it in.');
           }
         }
       })
@@ -381,6 +394,40 @@ export function DriverRadarDashboard({ userProfile }: { userProfile?: any }) {
   const handleCounterOffer = async (reqId: string, counterAmount: number, presetLabel?: string) => {
     const targetReq = activeRequests.find(r => r.id === reqId) || { id: reqId, offeredFare: 2500 };
     await sendDriverOffer(targetReq, counterAmount);
+  };
+
+  const confirmPassengerOffer = async (request: any) => {
+    const finalFare = Number(request.negotiationFare || sentBids[request.id] || request.offeredFare || 0);
+    if (!finalFare) return;
+
+    const { error } = await supabase
+      .from('ride_requests')
+      .update({
+        status: 'ACCEPTED',
+        accepted_driver_id: currentDriverId,
+        accepted_driver_name: currentDriverName || request.selectedDriverName || 'Verified Driver',
+        accepted_fare: finalFare,
+        driver_accepted: true,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', request.id)
+      .eq('selected_driver_name', currentDriverName || request.selectedDriverName);
+
+    if (error) {
+      triggerToast('This offer changed. Refresh and try again.');
+      return;
+    }
+
+    setAcceptedRide({
+      id: request.id,
+      passengerName: request.passengerName || 'Passenger',
+      pickupAddress: request.pickupAddress,
+      dropoffAddress: request.dropoffAddress,
+      agreedPrice: finalFare,
+      status: 'ACCEPTED',
+    });
+    setActiveRequests((prev) => prev.filter((ride) => ride.id !== request.id));
+    triggerToast(`Ride confirmed at ₦${finalFare.toLocaleString()}.`);
   };
 
   // Helper to generate a Real Test Request if database is empty
@@ -564,6 +611,10 @@ export function DriverRadarDashboard({ userProfile }: { userProfile?: any }) {
               const numCustom = Number(userCustomInput);
               const isCustomValid = numCustom > 0 && numCustom <= 5000;
               const calculatedCustomTotal = isCustomValid ? baseFare + numCustom : baseFare;
+              const isSelectedDriver = Boolean(
+                req.selectedDriverName &&
+                (req.selectedDriverName === currentDriverName || req.selectedDriverId === currentDriverId || sentBids[req.id] !== undefined)
+              );
 
               return (
                 <motion.div 
@@ -611,10 +662,35 @@ export function DriverRadarDashboard({ userProfile }: { userProfile?: any }) {
                     </div>
                   )}
 
+                  {req.selectedDriverName && (
+                    <div className={`rounded-2xl border p-4 text-xs font-bold ${
+                      isSelectedDriver ? 'bg-blue-50 border-blue-200 text-blue-900' : 'bg-slate-50 border-slate-200 text-slate-600'
+                    }`}>
+                      {isSelectedDriver ? (
+                        <>
+                          <div className="flex items-center justify-between gap-3">
+                            <span>Passenger selected you at ₦{Number(req.negotiationFare || baseFare).toLocaleString()}</span>
+                            <Check className="w-4 h-4 text-blue-600" />
+                          </div>
+                          <p className="mt-1 font-medium text-blue-700">Confirm this exact price to lock the ride.</p>
+                          <button
+                            onClick={() => confirmPassengerOffer(req)}
+                            className="mt-3 w-full py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-black"
+                          >
+                            Confirm Ride at ₦{Number(req.negotiationFare || baseFare).toLocaleString()}
+                          </button>
+                        </>
+                      ) : (
+                        <span>Passenger is negotiating with {req.selectedDriverName}. This request is no longer open for your bid.</span>
+                      )}
+                    </div>
+                  )}
+
                   {/* Bidding Quick Action Preset Buttons */}
                   <div className="grid grid-cols-3 gap-2 pt-1">
                     <button
                       onClick={() => handleAccept(req)}
+                      disabled={Boolean(req.selectedDriverName)}
                       className="col-span-1 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-black rounded-xl text-xs transition-colors shadow-md flex items-center justify-center gap-1"
                     >
                       <Check className="w-4 h-4" /> Accept ₦{baseFare.toLocaleString()}
@@ -622,6 +698,7 @@ export function DriverRadarDashboard({ userProfile }: { userProfile?: any }) {
 
                     <button
                       onClick={() => handleCounterOffer(req.id, baseFare + 800, '+800')}
+                      disabled={Boolean(req.selectedDriverName)}
                       className={`col-span-1 py-3 font-bold rounded-xl text-xs transition-colors ${
                         sentBids[req.id] === baseFare + 800
                           ? 'bg-blue-700 text-white shadow-inner'
@@ -633,6 +710,7 @@ export function DriverRadarDashboard({ userProfile }: { userProfile?: any }) {
 
                     <button
                       onClick={() => handleCounterOffer(req.id, baseFare + 1500, '+1.5k')}
+                      disabled={Boolean(req.selectedDriverName)}
                       className={`col-span-1 py-3 font-bold rounded-xl text-xs transition-colors ${
                         sentBids[req.id] === baseFare + 1500
                           ? 'bg-blue-700 text-white shadow-inner'
@@ -666,6 +744,7 @@ export function DriverRadarDashboard({ userProfile }: { userProfile?: any }) {
                             setCustomAmounts((prev) => ({ ...prev, [req.id]: val }));
                           }}
                           className="w-full pl-8 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white"
+                          disabled={Boolean(req.selectedDriverName)}
                         />
                       </div>
                     </div>
@@ -683,7 +762,7 @@ export function DriverRadarDashboard({ userProfile }: { userProfile?: any }) {
                         const finalFare = baseFare + numCustom;
                         handleCounterOffer(req.id, finalFare);
                       }}
-                      disabled={!isCustomValid}
+                      disabled={Boolean(req.selectedDriverName) || !isCustomValid}
                       className="w-full sm:w-auto px-4 py-2 bg-slate-900 hover:bg-slate-800 disabled:opacity-40 text-white font-black text-xs rounded-xl transition-all shadow-sm flex items-center justify-center gap-1.5"
                     >
                       <Send className="w-3.5 h-3.5" />
