@@ -339,10 +339,10 @@ export function DriverRadarDashboard({ userProfile }: { userProfile?: any }) {
       }
 
       // 3. Broadcast Realtime Counter Offer Notice to Passengers
-      const channel = supabase.channel('my-rides-realtime');
-      channel.subscribe((status) => {
+      const tempChannel = supabase.channel(`broadcast-bid-${Date.now()}`);
+      tempChannel.subscribe((status) => {
         if (status === 'SUBSCRIBED') {
-          channel.send({
+          tempChannel.send({
             type: 'broadcast',
             event: 'driver_counter_offer',
             payload: {
@@ -355,6 +355,9 @@ export function DriverRadarDashboard({ userProfile }: { userProfile?: any }) {
               bidAmount: offerAmount,
             }
           });
+          setTimeout(() => {
+            try { supabase.removeChannel(tempChannel); } catch (e) {}
+          }, 1000);
         }
       });
     } catch (gErr) {

@@ -341,10 +341,10 @@ export default function MyRides() {
 
     // Broadcast passenger accept event across Realtime channel
     try {
-      const channel = supabase.channel('my-rides-realtime');
-      channel.subscribe((status) => {
+      const tempChannel = supabase.channel(`broadcast-accept-${Date.now()}`);
+      tempChannel.subscribe((status) => {
         if (status === 'SUBSCRIBED') {
-          channel.send({
+          tempChannel.send({
             type: 'broadcast',
             event: 'passenger_accepted_bid',
             payload: {
@@ -357,6 +357,9 @@ export default function MyRides() {
               driverPlate
             }
           });
+          setTimeout(() => {
+            try { supabase.removeChannel(tempChannel); } catch (e) {}
+          }, 1000);
         }
       });
     } catch (e) {

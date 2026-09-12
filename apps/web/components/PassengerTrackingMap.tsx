@@ -149,7 +149,7 @@ export function PassengerTrackingMap({
     const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
 
     const initMap = () => {
-      if (!window.google || !window.google.maps) return;
+      if (!window.google || !window.google.maps || !mapRef.current) return;
 
       const center = driverPos || { lat: targetLat || 6.5244, lng: targetLng || 3.3792 };
 
