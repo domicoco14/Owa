@@ -121,6 +121,12 @@ CREATE POLICY "Allow read ride_bids" ON public.ride_bids FOR SELECT USING (true)
 DROP POLICY IF EXISTS "Allow insert ride_bids" ON public.ride_bids;
 CREATE POLICY "Allow insert ride_bids" ON public.ride_bids FOR INSERT WITH CHECK (true);
 
+DROP POLICY IF EXISTS "Allow delete ride_requests" ON public.ride_requests;
+CREATE POLICY "Allow delete ride_requests" ON public.ride_requests FOR DELETE USING (true);
+
+DROP POLICY IF EXISTS "Allow delete ride_bids" ON public.ride_bids;
+CREATE POLICY "Allow delete ride_bids" ON public.ride_bids FOR DELETE USING (true);
+
 -- Driver Location RLS: Broad SELECT for live passenger tracking, ALL for driver upsert
 DROP POLICY IF EXISTS "Allow read driver_locations" ON public.driver_locations;
 CREATE POLICY "Allow read driver_locations" ON public.driver_locations FOR SELECT USING (true);
