@@ -52,15 +52,10 @@ export default function MyRides() {
       const realUserId = user?.id || session?.user?.id || null;
       setUserId(realUserId);
 
-      // GUARD: If no user session exists, return empty list
-      if (!realUserId) {
-        setActiveRides([]);
-        setLoading(false);
-        return;
-      }
+      const effectiveUserId = realUserId || (typeof window !== 'undefined' ? localStorage.getItem('owa_guest_user_id') || 'guest_user' : 'guest_user');
 
       // Determine active mode from user-scoped localStorage
-      const userModeKey = `owa_active_mode_${realUserId}`;
+      const userModeKey = `owa_active_mode_${effectiveUserId}`;
       const savedMode = typeof window !== 'undefined' ? localStorage.getItem(userModeKey) : null;
       const metaMode = user?.user_metadata?.activeMode || session?.user?.user_metadata?.activeMode;
       const activeMode = savedMode === 'DRIVER' || metaMode === 'DRIVER' ? 'DRIVER' : 'PASSENGER';

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
   Car, 
@@ -34,6 +34,17 @@ export function DriverRadarDashboard({ userProfile }: { userProfile?: any }) {
   const [sentBids, setSentBids] = useState<Record<string, number>>({});
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
+  const biddedIdsRef = useRef<string[]>([]);
+  const sentBidsRef = useRef<Record<string, number>>({});
+
+  useEffect(() => {
+    biddedIdsRef.current = biddedRequestIds;
+  }, [biddedRequestIds]);
+
+  useEffect(() => {
+    sentBidsRef.current = sentBids;
+  }, [sentBids]);
+
   const triggerToast = (msg: string) => {
     setToastMessage(msg);
     setTimeout(() => {
@@ -41,17 +52,18 @@ export function DriverRadarDashboard({ userProfile }: { userProfile?: any }) {
     }, 4000);
   };
 
-  // Fetch SEARCHING ride requests directly from Supabase Postgres
+  // Fetch SEARCHING ride requests directly from Supabase Postgres with local storage fallback
   const loadRealRideRequests = async () => {
     try {
-      const { data: dbRequests, error } = await supabase
+      let requestsList: any[] = [];
+      const { data: dbRequests } = await supabase
         .from('ride_requests')
         .select('*')
         .eq('status', 'SEARCHING')
         .order('created_at', { ascending: false });
 
       if (dbRequests && dbRequests.length > 0) {
-        const mapped = dbRequests.map((r: any) => ({
+        requestsList = dbRequests.map((r: any) => ({
           id: r.id,
           passengerName: r.passenger_name || 'Passenger',
           pickupAddress: r.pickup_address,
@@ -62,10 +74,33 @@ export function DriverRadarDashboard({ userProfile }: { userProfile?: any }) {
           status: r.status,
           createdAt: r.created_at,
         }));
-        setActiveRequests(mapped);
-      } else {
-        setActiveRequests([]);
       }
+
+      // Check local storage fallback for active searching rides
+      if (typeof window !== 'undefined') {
+        try {
+          const stored = JSON.parse(localStorage.getItem('owa_active_ride_requests') || '[]');
+          if (Array.isArray(stored) && stored.length > 0) {
+            stored.forEach((r: any) => {
+              if (r.status === 'SEARCHING' && !requestsList.some(item => item.id === r.id)) {
+                requestsList.push({
+                  id: r.id,
+                  passengerName: r.passenger_name || r.passengerName || 'Passenger',
+                  pickupAddress: r.pickup_address || r.pickupLocation || 'Lagos, Nigeria',
+                  dropoffAddress: r.dropoff_address || r.dropoffLocation || 'Lagos, Nigeria',
+                  distanceKm: 4.2,
+                  durationMins: 15,
+                  offeredFare: Number(r.offered_fare || r.fareAmount || 2500),
+                  status: 'SEARCHING',
+                  createdAt: r.created_at || new Date().toISOString(),
+                });
+              }
+            });
+          }
+        } catch (e) {}
+      }
+
+      setActiveRequests(requestsList);
     } catch (e) {
       console.warn('Error fetching driver radar requests from DB:', e);
     }
@@ -163,8 +198,8 @@ export function DriverRadarDashboard({ userProfile }: { userProfile?: any }) {
           const isTargetDriver = 
             (currentUserId && payload.new.accepted_driver_id === currentUserId) ||
             (currentDriverName && payload.new.accepted_driver_name === currentDriverName) ||
-            biddedRequestIds.includes(payload.new.id) ||
-            sentBids[payload.new.id] !== undefined;
+            biddedIdsRef.current.includes(payload.new.id) ||
+            sentBidsRef.current[payload.new.id] !== undefined;
 
           if (payload.new.status === 'ACCEPTED' && isTargetDriver) {
             setAcceptedRide({
@@ -189,7 +224,7 @@ export function DriverRadarDashboard({ userProfile }: { userProfile?: any }) {
       .on('broadcast', { event: 'passenger_accepted_bid' }, (payload: any) => {
         const data = payload.payload;
         if (data && data.rideId) {
-          const isTarget = biddedRequestIds.includes(data.rideId) || sentBids[data.rideId] !== undefined;
+          const isTarget = biddedIdsRef.current.includes(data.rideId) || sentBidsRef.current[data.rideId] !== undefined;
           if (isTarget) {
             setAcceptedRide({
               id: data.rideId,
@@ -210,7 +245,7 @@ export function DriverRadarDashboard({ userProfile }: { userProfile?: any }) {
       clearInterval(pollInterval);
       supabase.removeChannel(channel);
     };
-  }, [biddedRequestIds, sentBids]);
+  }, []);
 
   const sendDriverOffer = async (request: any, offerAmount: number) => {
     const reqId = request.id;
