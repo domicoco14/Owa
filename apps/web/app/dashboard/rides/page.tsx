@@ -18,6 +18,26 @@ export default function MyRides() {
 
   const triggerBidNotice = (driverName: string, amount: number, rideId: string) => {
     setBidToast({ driverName, amount, rideId });
+
+    try {
+      if (typeof window !== 'undefined') {
+        const ctx = new (window.AudioContext || (window as any).webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(587.33, ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.15);
+        gain.gain.setValueAtTime(0.3, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.4);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.4);
+      }
+    } catch (e) {
+      console.warn('Audio chime notice:', e);
+    }
+
     setTimeout(() => {
       setBidToast((prev) => (prev?.driverName === driverName && prev?.amount === amount ? null : prev));
     }, 6000);
@@ -393,6 +413,8 @@ export default function MyRides() {
             const realDriverName = booking.driverName || 'Verified Driver';
             const realDriverPhone = booking.driverPhone || '';
             const realPassengerPhone = booking.passengerPhone || '';
+            const hasCounterBids = booking.counterBids && booking.counterBids.length > 0 && !isAcceptedOrInProgress;
+            const latestCounterBid = hasCounterBids ? booking.counterBids[0] : null;
 
             return (
               <motion.div 
@@ -405,18 +427,66 @@ export default function MyRides() {
                 <div className={`px-6 py-4 flex items-center justify-between text-white ${
                   isInProgress 
                     ? 'bg-gradient-to-r from-emerald-600 to-teal-600' 
-                    : (isAccepted ? 'bg-gradient-to-r from-blue-600 to-indigo-600' : 'bg-gradient-to-r from-slate-700 to-slate-900')
+                    : (isAccepted 
+                        ? 'bg-gradient-to-r from-blue-600 to-indigo-600' 
+                        : (hasCounterBids 
+                            ? 'bg-gradient-to-r from-amber-600 via-orange-600 to-amber-700 animate-pulse' 
+                            : 'bg-gradient-to-r from-slate-700 to-slate-900'))
                 }`}>
                   <div className="flex items-center gap-2 font-extrabold text-sm">
                     <Navigation className="w-4 h-4 animate-pulse" />
                     {isDriverView 
                       ? (isInProgress ? 'Driver Mode — Trip In-Progress to Destination' : 'Driver Mode — En Route to Pickup') 
-                      : (isInProgress ? 'Trip In-Progress to Destination' : (isAccepted ? 'Driver Accepted & On The Way' : 'Searching for Nearby Drivers...'))}
+                      : (isInProgress 
+                          ? 'Trip In-Progress to Destination' 
+                          : (isAccepted 
+                              ? 'Driver Accepted & On The Way' 
+                              : (hasCounterBids 
+                                  ? `⚡ DRIVER COUNTER OFFER: ₦${latestCounterBid.counterPrice.toLocaleString()}` 
+                                  : 'Searching for Nearby Drivers...')))}
                   </div>
-                  <div className="bg-white/20 px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider backdrop-blur-sm">
-                    ₦{(Number(booking?.fareAmount) || 2500).toLocaleString()}
-                  </div>
+                  {hasCounterBids ? (
+                    <div className="bg-amber-300 text-slate-950 px-3.5 py-1 rounded-full text-xs font-black uppercase tracking-wider shadow-lg flex items-center gap-1">
+                      <span>⚡ Counter: ₦{latestCounterBid.counterPrice.toLocaleString()}</span>
+                    </div>
+                  ) : (
+                    <div className="bg-white/20 px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider backdrop-blur-sm">
+                      ₦{(Number(booking?.fareAmount) || 2500).toLocaleString()}
+                    </div>
+                  )}
                 </div>
+
+                {/* --- PROMINENT TOP COUNTER OFFER ALERT BANNER --- */}
+                {hasCounterBids && (
+                  <div className="px-6 md:px-8 pt-2">
+                    <div className="bg-gradient-to-r from-slate-900 to-slate-800 text-white p-5 rounded-2xl shadow-xl flex flex-col sm:flex-row items-center justify-between gap-4 border border-amber-500/40">
+                      <div className="flex items-center gap-3.5">
+                        <div className="w-12 h-12 rounded-2xl bg-amber-500 text-slate-950 flex items-center justify-center font-black text-xl shrink-0 shadow-lg animate-pulse">
+                          ⚡
+                        </div>
+                        <div>
+                          <span className="text-[10px] font-black uppercase tracking-wider text-amber-400 block">
+                            Price Increase / Counter Offer Received!
+                          </span>
+                          <h4 className="text-base font-black text-white mt-0.5">
+                            {latestCounterBid.driverName || 'Verified Driver'} offered <span className="text-amber-300 font-black">₦{latestCounterBid.counterPrice.toLocaleString()}</span>
+                          </h4>
+                          <p className="text-xs text-slate-400 font-medium mt-0.5">
+                            Original offer: ₦{Number(booking.fareAmount).toLocaleString()} • Tap accept to start trip!
+                          </p>
+                        </div>
+                      </div>
+
+                      <button
+                        onClick={() => handleAcceptDriverBid(booking.id, latestCounterBid)}
+                        className="w-full sm:w-auto px-6 py-3.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black rounded-xl text-xs shadow-2xl transition-all shrink-0 flex items-center justify-center gap-2 border border-emerald-400"
+                      >
+                        <Check className="w-4 h-4 font-black" />
+                        Accept ₦{latestCounterBid.counterPrice.toLocaleString()} Counter
+                      </button>
+                    </div>
+                  </div>
+                )}
 
                 {/* --- LIVE TWO-PHASE NAVIGATION & MAP DISPLAY SECTION --- */}
                 {isAcceptedOrInProgress && (
