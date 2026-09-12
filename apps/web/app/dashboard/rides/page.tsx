@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { MapPin, Navigation, Clock, Car, Phone, Star, ShieldCheck, User, Check, AlertCircle, Bell } from 'lucide-react';
+import { MapPin, Navigation, Clock, Car, Phone, Star, ShieldCheck, User, Check, AlertCircle, Bell, XCircle } from 'lucide-react';
 import { apiFetch } from '../../../lib/api';
 import { supabase } from '../../../lib/supabase';
 import Link from 'next/link';
@@ -342,6 +342,47 @@ export default function MyRides() {
     }
 
     fetchRides();
+  };
+
+  const handleCancelRide = async (rideId: string) => {
+    try {
+      // 1. Update status to CANCELLED in DB
+      await supabase
+        .from('ride_requests')
+        .update({
+          status: 'CANCELLED',
+          updated_at: new Date().toISOString()
+        })
+        .eq('id', rideId);
+
+      // 2. Delete any bids for this ride request
+      await supabase
+        .from('ride_bids')
+        .delete()
+        .eq('ride_request_id', rideId);
+    } catch (err) {
+      console.warn('Cancel ride DB update notice:', err);
+    }
+
+    // 3. Clean up local persistence
+    if (typeof window !== 'undefined') {
+      try {
+        const storedReqs = localStorage.getItem('owa_active_ride_requests');
+        if (storedReqs) {
+          const parsed = JSON.parse(storedReqs);
+          const filtered = parsed.filter((r: any) => r.id !== rideId);
+          localStorage.setItem('owa_active_ride_requests', JSON.stringify(filtered));
+        }
+        if (localStorage.getItem('owa_last_passenger_ride_id') === rideId) {
+          localStorage.removeItem('owa_last_passenger_ride_id');
+        }
+      } catch (e) {
+        console.warn('Cancel ride local storage cleanup notice:', e);
+      }
+    }
+
+    // 4. Immediately update active state
+    setActiveRides((prev) => prev.filter((r) => r.id !== rideId));
   };
 
   if (loading) {
@@ -736,6 +777,14 @@ export default function MyRides() {
                                 Waiting for drivers to bid or accept...
                               </div>
                             )}
+
+                            <button
+                              onClick={() => handleCancelRide(booking.id)}
+                              className="w-full py-3 px-4 bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-xs rounded-2xl border border-rose-200/80 flex items-center justify-center gap-2 transition-all active:scale-[0.98] shadow-sm cursor-pointer"
+                            >
+                              <XCircle className="w-4 h-4 text-rose-500" />
+                              Cancel Ride Request
+                            </button>
                           </div>
                         )}
                       </>
