@@ -616,15 +616,12 @@ export function DriverRadarDashboard({ userProfile }: { userProfile?: any }) {
           </div>
 
           <div className="flex gap-3 pt-2">
-            <button 
-              onClick={() => {
-                setAcceptedRide(null);
-                loadDriverStats();
-              }}
+            <Link
+              href="/dashboard/rides"
               className="w-full py-3 bg-white text-slate-900 font-bold rounded-xl text-center text-xs hover:bg-blue-50 transition-colors"
             >
-              Complete Trip & Collect Payout
-            </button>
+              Open Active Ride Navigation
+            </Link>
           </div>
         </motion.div>
       )}

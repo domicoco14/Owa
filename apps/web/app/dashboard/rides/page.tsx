@@ -160,8 +160,16 @@ export default function MyRides() {
       const storedIds = Array.isArray(storedActive) ? storedActive.map((r: any) => r.id).filter(Boolean) : [];
       const validTargetIds = Array.from(new Set([lastRideId, ...storedIds].filter(id => typeof id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))));
 
-      // Query searching and active ride requests scoped strictly to this passenger or stored target IDs
-      if (realUserId) {
+      // Passengers own rides by passenger_id; drivers own active rides by accepted_driver_id.
+      if (realUserId && activeMode === 'DRIVER') {
+        const { data } = await supabase
+          .from('ride_requests')
+          .select('*')
+          .eq('accepted_driver_id', realUserId)
+          .in('status', ['ACCEPTED', 'IN_PROGRESS'])
+          .order('updated_at', { ascending: false });
+        dbRequests = data || [];
+      } else if (realUserId) {
         const { data } = await supabase
           .from('ride_requests')
           .select('*')
@@ -284,6 +292,7 @@ export default function MyRides() {
             status: r.status || 'SEARCHING',
             isDriverView,
             passengerName: r.passenger_name || 'Passenger',
+            passengerId: r.passenger_id,
             passengerPhone: resolvedPassengerPhone,
             acceptedDriverId: r.accepted_driver_id,
             selectedDriverId: r.selected_driver_id,
