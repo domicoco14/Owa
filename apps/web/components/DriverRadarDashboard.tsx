@@ -396,6 +396,42 @@ export function DriverRadarDashboard({ userProfile }: { userProfile?: any }) {
     await sendDriverOffer(targetReq, counterAmount);
   };
 
+  const sendNegotiationCounter = async (request: any) => {
+    const amount = Number(customAmounts[request.id] || 0);
+    if (!amount || amount < 500 || !currentDriverId) return;
+
+    const { error } = await supabase
+      .from('ride_requests')
+      .update({
+        selected_driver_id: currentDriverId,
+        selected_driver_name: currentDriverName,
+        negotiation_fare: amount,
+        passenger_accepted: false,
+        driver_accepted: false,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', request.id)
+      .eq('selected_driver_name', currentDriverName);
+
+    if (error) {
+      triggerToast('This negotiation changed. Refresh and try again.');
+      return;
+    }
+
+    await supabase.from('ride_negotiation_offers').insert({
+      ride_request_id: request.id,
+      driver_id: currentDriverId,
+      driver_name: currentDriverName,
+      sender_role: 'DRIVER',
+      amount,
+      status: 'OPEN',
+    });
+
+    setCustomAmounts((prev) => ({ ...prev, [request.id]: '' }));
+    setSentBids((prev) => ({ ...prev, [request.id]: amount }));
+    triggerToast(`Counter offer of ₦${amount.toLocaleString()} sent to passenger.`);
+  };
+
   const confirmPassengerOffer = async (request: any) => {
     const finalFare = Number(request.negotiationFare || sentBids[request.id] || request.offeredFare || 0);
     if (!finalFare) return;
@@ -418,6 +454,15 @@ export function DriverRadarDashboard({ userProfile }: { userProfile?: any }) {
       return;
     }
 
+    await supabase.from('ride_negotiation_offers').insert({
+      ride_request_id: request.id,
+      driver_id: currentDriverId,
+      driver_name: currentDriverName || request.selectedDriverName || 'Verified Driver',
+      sender_role: 'DRIVER',
+      amount: finalFare,
+      status: 'ACCEPTED',
+    });
+
     setAcceptedRide({
       id: request.id,
       passengerName: request.passengerName || 'Passenger',
@@ -428,6 +473,31 @@ export function DriverRadarDashboard({ userProfile }: { userProfile?: any }) {
     });
     setActiveRequests((prev) => prev.filter((ride) => ride.id !== request.id));
     triggerToast(`Ride confirmed at ₦${finalFare.toLocaleString()}.`);
+  };
+
+  const declineNegotiation = async (request: any) => {
+    await supabase
+      .from('ride_requests')
+      .update({
+        selected_driver_id: null,
+        selected_driver_name: null,
+        negotiation_fare: null,
+        passenger_accepted: false,
+        driver_accepted: false,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', request.id)
+      .eq('selected_driver_name', currentDriverName);
+
+    setActiveRequests((prev) => prev.map((ride) => ride.id === request.id ? {
+      ...ride,
+      selectedDriverId: null,
+      selectedDriverName: null,
+      negotiationFare: null,
+      passengerAccepted: false,
+      driverAccepted: false,
+    } : ride));
+    triggerToast('Negotiation declined. Other drivers can still bid.');
   };
 
   // Helper to generate a Real Test Request if database is empty
@@ -672,12 +742,40 @@ export function DriverRadarDashboard({ userProfile }: { userProfile?: any }) {
                             <span>Passenger selected you at ₦{Number(req.negotiationFare || baseFare).toLocaleString()}</span>
                             <Check className="w-4 h-4 text-blue-600" />
                           </div>
-                          <p className="mt-1 font-medium text-blue-700">Confirm this exact price to lock the ride.</p>
+                          <p className="mt-1 font-medium text-blue-700">
+                            {req.passengerAccepted ? 'Confirm this exact price to lock the ride.' : 'Your counter is waiting for the passenger.'}
+                          </p>
+                          {req.passengerAccepted && (
+                            <button
+                              onClick={() => confirmPassengerOffer(req)}
+                              className="mt-3 w-full py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-black"
+                            >
+                              Confirm Ride at ₦{Number(req.negotiationFare || baseFare).toLocaleString()}
+                            </button>
+                          )}
+                          <div className="mt-3 flex gap-2">
+                            <input
+                              type="number"
+                              min="500"
+                              step="100"
+                              value={customAmounts[req.id] || ''}
+                              onChange={(event) => setCustomAmounts((prev) => ({ ...prev, [req.id]: event.target.value }))}
+                              placeholder="Counter price"
+                              className="min-w-0 flex-1 px-3 py-2.5 bg-white border border-blue-200 rounded-xl text-xs font-bold text-slate-900 outline-none focus:ring-2 focus:ring-blue-500"
+                            />
+                            <button
+                              onClick={() => sendNegotiationCounter(req)}
+                              disabled={!Number(customAmounts[req.id])}
+                              className="px-3 py-2.5 bg-slate-900 hover:bg-slate-800 disabled:opacity-40 text-white rounded-xl font-bold text-xs"
+                            >
+                              Counter again
+                            </button>
+                          </div>
                           <button
-                            onClick={() => confirmPassengerOffer(req)}
-                            className="mt-3 w-full py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-black"
+                            onClick={() => declineNegotiation(req)}
+                            className="mt-2 w-full py-2.5 bg-white border border-red-200 text-red-600 hover:bg-red-50 rounded-xl font-bold text-xs"
                           >
-                            Confirm Ride at ₦{Number(req.negotiationFare || baseFare).toLocaleString()}
+                            Decline negotiation
                           </button>
                         </>
                       ) : (

@@ -108,14 +108,37 @@ CREATE TABLE IF NOT EXISTS public.ride_messages (
 
 ALTER TABLE public.ride_messages DROP CONSTRAINT IF EXISTS ride_messages_ride_request_id_fkey;
 
--- 6. Enable Row Level Security (RLS)
+-- 6. Negotiation offer history for unlimited passenger/driver counters
+CREATE TABLE IF NOT EXISTS public.ride_negotiation_offers (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  ride_request_id UUID NOT NULL REFERENCES public.ride_requests(id) ON DELETE CASCADE,
+  driver_id UUID,
+  driver_name TEXT NOT NULL,
+  sender_role TEXT NOT NULL CHECK (sender_role IN ('PASSENGER', 'DRIVER')),
+  amount NUMERIC NOT NULL CHECK (amount > 0),
+  status TEXT NOT NULL DEFAULT 'OPEN' CHECK (status IN ('OPEN', 'ACCEPTED', 'DECLINED', 'SUPERSEDED')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+ALTER TABLE public.ride_negotiation_offers ENABLE ROW LEVEL SECURITY;
+
+-- 7. Enable Row Level Security (RLS)
 ALTER TABLE public.ride_requests ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.ride_bids ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.driver_locations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.driver_applications ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.ride_messages ENABLE ROW LEVEL SECURITY;
 
--- 7. Create RLS Policies for real-time access
+DROP POLICY IF EXISTS "Allow read ride negotiation offers" ON public.ride_negotiation_offers;
+CREATE POLICY "Allow read ride negotiation offers" ON public.ride_negotiation_offers FOR SELECT USING (true);
+
+DROP POLICY IF EXISTS "Allow insert ride negotiation offers" ON public.ride_negotiation_offers;
+CREATE POLICY "Allow insert ride negotiation offers" ON public.ride_negotiation_offers FOR INSERT WITH CHECK (true);
+
+DROP POLICY IF EXISTS "Allow update ride negotiation offers" ON public.ride_negotiation_offers;
+CREATE POLICY "Allow update ride negotiation offers" ON public.ride_negotiation_offers FOR UPDATE USING (true);
+
+-- 8. Create RLS Policies for real-time access
 DROP POLICY IF EXISTS "Allow read ride_requests" ON public.ride_requests;
 CREATE POLICY "Allow read ride_requests" ON public.ride_requests FOR SELECT USING (true);
 
@@ -164,7 +187,7 @@ CREATE POLICY "Allow insert ride_messages" ON public.ride_messages FOR INSERT WI
 DROP POLICY IF EXISTS "Allow update ride_messages" ON public.ride_messages;
 CREATE POLICY "Allow update ride_messages" ON public.ride_messages FOR UPDATE USING (true);
 
--- 8. Enable Supabase Realtime for ride_requests, ride_bids, driver_locations, driver_applications, and ride_messages
+-- 9. Enable Supabase Realtime for ride_requests, ride_bids, driver_locations, driver_applications, ride_messages, and negotiation offers
 DO $$
 BEGIN
   IF NOT EXISTS (
@@ -200,5 +223,12 @@ BEGIN
     WHERE pubname = 'supabase_realtime' AND tablename = 'ride_messages'
   ) THEN
     ALTER PUBLICATION supabase_realtime ADD TABLE public.ride_messages;
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_publication_tables
+    WHERE pubname = 'supabase_realtime' AND tablename = 'ride_negotiation_offers'
+  ) THEN
+    ALTER PUBLICATION supabase_realtime ADD TABLE public.ride_negotiation_offers;
   END IF;
 END $$;

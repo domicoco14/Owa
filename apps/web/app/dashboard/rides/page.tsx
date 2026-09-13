@@ -451,6 +451,15 @@ export default function MyRides() {
       console.warn('Accept bid DB update notice:', err);
     }
 
+    await supabase.from('ride_negotiation_offers').insert({
+      ride_request_id: rideId,
+      driver_id: bid.driverId || null,
+      driver_name: bid.driverName || 'Verified Driver',
+      sender_role: 'PASSENGER',
+      amount: bid.counterPrice,
+      status: 'OPEN',
+    });
+
     // Broadcast passenger accept event across Realtime channel
     try {
       const tempChannel = supabase.channel('driver-radar-db-sync');
@@ -528,6 +537,15 @@ export default function MyRides() {
         updated_at: new Date().toISOString()
       })
       .eq('id', rideId);
+
+    await supabase.from('ride_negotiation_offers').insert({
+      ride_request_id: rideId,
+      driver_id: bid.driverId || null,
+      driver_name: bid.driverName || 'Verified Driver',
+      sender_role: 'PASSENGER',
+      amount,
+      status: 'OPEN',
+    });
 
     setActiveRides((prev) => prev.map((ride) => ride.id === rideId ? {
       ...ride,
@@ -772,6 +790,9 @@ export default function MyRides() {
                           const fareText = `NGN ${(Number(bid?.counterPrice) || 0).toLocaleString()}`;
                           const etaText = bid?.eta || `${7 + (idx * 5)} min`;
                           const isSelectedBid = booking.selectedDriverName === bid.driverName || booking.selectedDriverId === bid.driverId;
+                          const displayedPrice = isSelectedBid && Number(booking.negotiationFare) > 0
+                            ? Number(booking.negotiationFare)
+                            : Number(bid?.counterPrice) || 0;
 
                           return (
                             <motion.div
@@ -783,7 +804,7 @@ export default function MyRides() {
                               {/* Price & ETA */}
                               <div className="flex items-baseline justify-between border-b border-slate-100 pb-3">
                                 <div className="flex items-baseline gap-2">
-                                  <span className="text-2xl font-black text-slate-900 tracking-tight">{fareText}</span>
+                                  <span className="text-2xl font-black text-slate-900 tracking-tight">NGN {displayedPrice.toLocaleString()}</span>
                                 </div>
                                 <span className="text-base font-extrabold text-slate-500 flex items-center gap-1">
                                   <Clock className="w-4 h-4 text-slate-400" /> {etaText}
@@ -843,7 +864,7 @@ export default function MyRides() {
                                   Decline
                                 </button>
                                 <button
-                                  onClick={() => handleAcceptDriverBid(booking.id, bid)}
+                                  onClick={() => handleAcceptDriverBid(booking.id, { ...bid, counterPrice: displayedPrice })}
                                   disabled={Boolean(booking.selectedDriverName) && !isSelectedBid}
                                   className="w-full py-3.5 bg-[#84cc16] hover:bg-[#65a30d] text-slate-950 font-black rounded-2xl text-sm transition-all shadow-md shadow-lime-500/20 flex items-center justify-center gap-1.5 border border-lime-400"
                                 >
