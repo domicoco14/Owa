@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { Alert } from 'react-native';
 import { supabase } from '../supabase';
-import { Button, Card, Input, Line, naira, parseWhen, run, Screen, Title, useLoad, when } from '../ui';
+import { Badge, Button, Card, Input, Line, naira, parseWhen, Price, Route, Row, run, Screen, Title, useLoad, when } from '../ui';
 import { Safety } from '../safety';
 import Chat from './Chat';
 
@@ -49,12 +49,14 @@ export default function Rides({ myId, isDriver }: { myId: string; isDriver: bool
 
   return (
     <Screen busy={busy} onRefresh={refresh}>
-      <Title>Order a ride</Title>
+      <Card>
+      <Title>Where to?</Title>
       <Input placeholder="Pickup" value={pickup} onChangeText={setPickup} />
       <Input placeholder="Drop-off" value={dropoff} onChangeText={setDropoff} />
       <Input placeholder="Your fare (₦)" keyboardType="number-pad" value={fare} onChangeText={setFare} />
       <Input placeholder="Later? 2027-03-08 07:30 (optional)" value={later} onChangeText={setLater} />
       <Button label="Find a driver" onPress={request} />
+      </Card>
 
       <Title>{isDriver ? 'Rides and requests' : 'Your rides'}</Title>
       {rides.length === 0 && <Line dim>Nothing here yet.</Line>}
@@ -62,9 +64,12 @@ export default function Rides({ myId, isDriver }: { myId: string; isDriver: bool
         const mine = r.passenger_id === myId;
         return (
           <Card key={r.id}>
-            <Line>{r.pickup} → {r.dropoff}</Line>
-            <Line dim>{naira(r.agreed_fare ?? r.offered_fare)} · {r.status}
-              {r.scheduled_for ? ` · ${when(r.scheduled_for)}` : ''}</Line>
+            <Row>
+              <Price amount={r.agreed_fare ?? r.offered_fare} note={r.agreed_fare ? 'agreed' : 'offered'} />
+              <Badge label={r.status} />
+            </Row>
+            <Route from={r.pickup} to={r.dropoff} />
+            {r.scheduled_for && <Line dim>Leaving {when(r.scheduled_for)}</Line>}
             {mine && r.status === 'open' && (offers[r.id] ?? []).map((o) => (
               <Card key={o.id}>
                 <Line>{o.driver_name} asks {naira(o.amount)}</Line>
@@ -90,9 +95,11 @@ export default function Rides({ myId, isDriver }: { myId: string; isDriver: bool
             {r.status === 'completed' && !rated.includes(r.id) && (
               <>
                 <Line dim>Rate this ride</Line>
-                {[5, 4, 3, 2, 1].map((n) => (
-                  <Button key={n} plain label={'★'.repeat(n)} onPress={() => act('rate_ride', { p_request: r.id, p_stars: n })} />
-                ))}
+                <Row>
+                  {[1, 2, 3, 4, 5].map((n) => (
+                    <Button key={n} small plain label={`${n} ★`} onPress={() => act('rate_ride', { p_request: r.id, p_stars: n })} />
+                  ))}
+                </Row>
               </>
             )}
             {(r.status === 'accepted' || r.status === 'completed') && (

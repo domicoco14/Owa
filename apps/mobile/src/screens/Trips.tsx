@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { Alert, Linking } from 'react-native';
 import { supabase } from '../supabase';
-import { Button, Card, Input, Line, naira, parseWhen, run, Screen, Title, useLoad, when } from '../ui';
+import { Badge, Button, Card, Input, Line, parseWhen, Price, Route, Row, run, Screen, Title, useLoad, when } from '../ui';
 import { Safety } from '../safety';
 import Chat from './Chat';
 
@@ -11,6 +11,7 @@ type Contact = { full_name: string; phone: string; seats: number | null };
 
 export default function Trips({ myId, isDriver }: { myId: string; isDriver: boolean }) {
   const [chat, setChat] = useState<string | null>(null);
+  const [posting, setPosting] = useState(false);
   const [trips, setTrips] = useState<Trip[]>([]);
   const [contacts, setContacts] = useState<Record<string, Contact[]>>({});
   const [f, setF] = useState({ origin: '', destination: '', at: '', seats: '', price: '' });
@@ -43,6 +44,9 @@ export default function Trips({ myId, isDriver }: { myId: string; isDriver: bool
   return (
     <Screen busy={busy} onRefresh={refresh}>
       {isDriver && (
+        <Button plain label={posting ? 'Close' : '+  Post a trip'} onPress={() => setPosting(!posting)} />
+      )}
+      {isDriver && posting && (
         <Card>
           <Title>Post a carpool trip</Title>
           <Input placeholder="From" value={f.origin} onChangeText={(origin) => setF({ ...f, origin })} />
@@ -57,8 +61,12 @@ export default function Trips({ myId, isDriver }: { myId: string; isDriver: bool
       {trips.length === 0 && <Line dim>No trips yet.</Line>}
       {trips.map((t) => (
         <Card key={t.id}>
-          <Line>{t.origin} → {t.destination}</Line>
-          <Line dim>{when(t.departs_at)} · {naira(t.price_per_seat)} a seat · {t.seats_left} left</Line>
+          <Row>
+            <Price amount={t.price_per_seat} note="a seat" />
+            <Badge label={t.mine ? 'your trip' : t.booked ? 'booked' : t.seats_left ? `${t.seats_left} left` : 'full'} />
+          </Row>
+          <Route from={t.origin} to={t.destination} />
+          <Line dim>{when(t.departs_at)}</Line>
           <Line dim>{t.driver_name} · {t.vehicle}</Line>
           {!t.mine && !t.booked && t.seats_left > 0 && (
             <Button label="Book one seat" onPress={() => act('book_seat', { p_trip: t.id })} />

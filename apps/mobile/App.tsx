@@ -12,6 +12,7 @@ import { configured, supabase } from './src/supabase';
 import { Button, c, Line, Screen } from './src/ui';
 
 const TABS = ['Rides', 'Carpool', 'Drive', 'Profile'] as const;
+const ICONS = { Rides: '🚕', Carpool: '👥', Drive: '🚘', Profile: '👤' };
 
 function Main({ userId }: { userId: string }) {
   const [tab, setTab] = useState<(typeof TABS)[number]>('Rides');
@@ -47,6 +48,10 @@ function Main({ userId }: { userId: string }) {
   const isDriver = app?.status === 'approved';
   return (
     <View style={{ flex: 1 }}>
+      <View style={{ paddingHorizontal: 18, paddingVertical: 12 }}>
+        <Text style={{ color: c.text, fontSize: 26, fontWeight: '900' }}>Ówà<Text style={{ color: c.brand }}>.</Text></Text>
+        <Text style={{ color: c.dim }}>Hello, {me.full_name.split(' ')[0]}</Text>
+      </View>
       <View style={{ flex: 1 }}>
         {tab === 'Rides' && <Rides myId={userId} isDriver={isDriver} />}
         {tab === 'Carpool' && <Trips myId={userId} isDriver={isDriver} />}
@@ -55,8 +60,9 @@ function Main({ userId }: { userId: string }) {
       </View>
       <View style={{ flexDirection: 'row', borderTopWidth: 1, borderColor: '#263048' }}>
         {TABS.map((t) => (
-          <Pressable key={t} accessibilityRole="tab" onPress={() => setTab(t)} style={{ flex: 1, padding: 14, alignItems: 'center' }}>
-            <Text style={{ color: tab === t ? c.brand : c.dim, fontWeight: '700' }}>{t}</Text>
+          <Pressable key={t} accessibilityRole="tab" onPress={() => setTab(t)} style={{ flex: 1, padding: 10, alignItems: 'center', gap: 2 }}>
+            <Text style={{ fontSize: 20, opacity: tab === t ? 1 : 0.5 }}>{ICONS[t]}</Text>
+            <Text style={{ color: tab === t ? c.brand : c.dim, fontWeight: '700', fontSize: 12 }}>{t}</Text>
           </Pressable>
         ))}
       </View>

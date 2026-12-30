@@ -1,7 +1,7 @@
 import { ReactNode, useCallback, useEffect, useState } from 'react';
 import { Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, TextInputProps, View } from 'react-native';
 
-export const c = { bg: '#0B0F19', card: '#151B2B', text: '#FFFFFF', dim: '#94A3B8', brand: '#C6FF00', danger: '#F87171' };
+export const c = { bg: '#0B0F19', card: '#151B2B', line: '#263048', text: '#FFFFFF', dim: '#94A3B8', brand: '#C6FF00', danger: '#F87171' };
 export const naira = (n: number) => '₦' + n.toLocaleString('en-NG');
 export const when = (iso: string) => new Date(iso).toLocaleString('en-NG', { dateStyle: 'medium', timeStyle: 'short' });
 
@@ -48,24 +48,54 @@ export const Line = ({ children, dim }: { children: ReactNode; dim?: boolean }) 
   <Text style={[s.line, dim && { color: c.dim }]}>{children}</Text>
 );
 export const Input = (p: TextInputProps) => <TextInput placeholderTextColor={c.dim} {...p} style={s.input} />;
+export const Row = ({ children }: { children: ReactNode }) => <View style={s.row}>{children}</View>;
 
-export function Button({ label, onPress, plain }: { label: string; onPress: () => unknown; plain?: boolean }) {
+/** Pickup and drop-off, one under the other. */
+export const Route = ({ from, to }: { from: string; to: string }) => (
+  <View style={{ gap: 6 }}>
+    <Text style={s.place}><Text style={{ color: c.brand }}>●  </Text>{from}</Text>
+    <Text style={s.place}><Text style={{ color: c.dim }}>■  </Text>{to}</Text>
+  </View>
+);
+export const Price = ({ amount, note }: { amount: number; note?: string }) => (
+  <Text style={s.price}>{naira(amount)}{note && <Text style={s.note}> {note}</Text>}</Text>
+);
+export const Badge = ({ label }: { label: string }) => {
+  const live = label === 'accepted' || label === 'booked' || label === 'approved';
+  return (
+    <View style={[s.badge, live && { backgroundColor: c.brand }]}>
+      <Text style={[s.badgeText, live && { color: c.bg }]}>{label.toUpperCase()}</Text>
+    </View>
+  );
+};
+
+type ButtonProps = { label: string; onPress: () => unknown; plain?: boolean; small?: boolean; danger?: boolean };
+export function Button({ label, onPress, plain, small, danger }: ButtonProps) {
   const [busy, setBusy] = useState(false);
   const press = async () => { setBusy(true); try { await onPress(); } finally { setBusy(false); } };
   return (
-    <Pressable accessibilityRole="button" disabled={busy} onPress={press} style={[s.button, plain && s.plain, busy && { opacity: 0.5 }]}>
-      <Text style={[s.buttonText, plain && { color: c.brand }]}>{label}</Text>
+    <Pressable accessibilityRole="button" disabled={busy} onPress={press}
+      style={({ pressed }) => [s.button, plain && s.plain, danger && { borderColor: c.danger },
+        small && s.small, (busy || pressed) && { opacity: 0.6 }]}>
+      <Text style={[s.buttonText, plain && { color: danger ? c.danger : c.brand }, small && { fontSize: 13 }]}>{label}</Text>
     </Pressable>
   );
 }
 
 const s = StyleSheet.create({
-  screen: { padding: 16, gap: 12 },
-  card: { backgroundColor: c.card, borderRadius: 14, padding: 14, gap: 8 },
-  title: { color: c.text, fontSize: 22, fontWeight: '800' },
-  line: { color: c.text, fontSize: 15 },
-  input: { backgroundColor: c.card, color: c.text, borderRadius: 10, padding: 12, fontSize: 16, borderWidth: 1, borderColor: '#263048' },
-  button: { backgroundColor: c.brand, borderRadius: 10, padding: 13, alignItems: 'center' },
-  plain: { backgroundColor: 'transparent', borderWidth: 1, borderColor: c.brand },
+  screen: { padding: 18, gap: 14, paddingBottom: 32 },
+  card: { backgroundColor: c.card, borderRadius: 18, padding: 16, gap: 12, borderWidth: 1, borderColor: c.line },
+  title: { color: c.text, fontSize: 22, fontWeight: '800', letterSpacing: -0.3 },
+  line: { color: c.text, fontSize: 15, lineHeight: 21 },
+  input: { backgroundColor: c.bg, color: c.text, borderRadius: 12, padding: 14, fontSize: 16, borderWidth: 1, borderColor: c.line },
+  row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center', justifyContent: 'space-between' },
+  place: { color: c.text, fontSize: 16, fontWeight: '600' },
+  price: { color: c.text, fontSize: 22, fontWeight: '800' },
+  note: { color: c.dim, fontSize: 13, fontWeight: '500' },
+  badge: { borderRadius: 99, paddingHorizontal: 10, paddingVertical: 4, backgroundColor: c.line },
+  badgeText: { color: c.text, fontSize: 11, fontWeight: '800', letterSpacing: 0.6 },
+  button: { backgroundColor: c.brand, borderRadius: 14, padding: 14, alignItems: 'center', borderWidth: 1, borderColor: c.brand },
+  plain: { backgroundColor: 'transparent', borderColor: c.line },
+  small: { paddingVertical: 9, paddingHorizontal: 14, borderRadius: 99, flexGrow: 1 },
   buttonText: { color: c.bg, fontWeight: '800', fontSize: 16 },
 });
