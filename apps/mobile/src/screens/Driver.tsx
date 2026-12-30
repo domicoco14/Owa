@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
 import { supabase } from '../supabase';
 import { Button, Card, Input, Line, run, Screen, Title, useLoad } from '../ui';
+import AdminReports from './Admin';
 
 export type Application = { user_id: string; license_number: string; vehicle: string; plate_number: string;
   status: 'pending' | 'approved' | 'rejected'; review_note: string | null };
@@ -54,6 +55,7 @@ export default function Driver({ mine, isAdmin, onChange }: { mine: Application 
               <Button plain label="Reject" onPress={() => review(a.user_id, false)} />
             </Card>
           ))}
+          <AdminReports />
         </>
       )}
     </Screen>

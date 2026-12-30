@@ -49,7 +49,7 @@ function Main({ userId }: { userId: string }) {
     <View style={{ flex: 1 }}>
       <View style={{ flex: 1 }}>
         {tab === 'Rides' && <Rides myId={userId} isDriver={isDriver} />}
-        {tab === 'Carpool' && <Trips isDriver={isDriver} />}
+        {tab === 'Carpool' && <Trips myId={userId} isDriver={isDriver} />}
         {tab === 'Drive' && <Driver mine={app} isAdmin={isAdmin} onChange={load} />}
         {tab === 'Profile' && <Profile me={me} onSaved={load} />}
       </View>

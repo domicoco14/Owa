@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 import { Alert } from 'react-native';
 import { supabase } from '../supabase';
 import { Button, Card, Input, Line, naira, parseWhen, run, Screen, Title, useLoad, when } from '../ui';
+import { Safety } from '../safety';
 import Chat from './Chat';
 
 type Ride = { id: string; passenger_id: string; driver_id: string | null; pickup: string; dropoff: string;
@@ -17,12 +18,15 @@ export default function Rides({ myId, isDriver }: { myId: string; isDriver: bool
   const [dropoff, setDropoff] = useState('');
   const [fare, setFare] = useState('');
   const [later, setLater] = useState('');
+  const [rated, setRated] = useState<string[]>([]);
 
   const load = useCallback(async () => {
     const { data } = await supabase.from('ride_requests').select('*')
-      .in('status', ['open', 'accepted']).order('created_at', { ascending: false });
+      .in('status', ['open', 'accepted', 'completed']).order('created_at', { ascending: false }).limit(30);
     if (!data) return;
     setRides(data);
+    const done = await supabase.from('ratings').select('request_id');
+    if (done.data) setRated(done.data.map((x) => x.request_id));
     const mine = data.filter((r) => r.passenger_id === myId && r.status === 'open');
     const results = await Promise.all(mine.map((r) => supabase.rpc('offers_for', { p_request: r.id })));
     setOffers(Object.fromEntries(mine.map((r, i) => [r.id, results[i].data ?? []])));
@@ -80,8 +84,19 @@ export default function Rides({ myId, isDriver }: { myId: string; isDriver: bool
             {r.status === 'accepted' && r.driver_id === myId && (
               <Button plain label="Ride finished" onPress={() => act('complete_ride', { p_request: r.id })} />
             )}
-            {(mine || r.driver_id === myId) && (
+            {(r.status === 'open' || r.status === 'accepted') && (mine || r.driver_id === myId) && (
               <Button plain label="Cancel ride" onPress={() => act('cancel_ride', { p_request: r.id })} />
+            )}
+            {r.status === 'completed' && !rated.includes(r.id) && (
+              <>
+                <Line dim>Rate this ride</Line>
+                {[5, 4, 3, 2, 1].map((n) => (
+                  <Button key={n} plain label={'★'.repeat(n)} onPress={() => act('rate_ride', { p_request: r.id, p_stars: n })} />
+                ))}
+              </>
+            )}
+            {(r.status === 'accepted' || r.status === 'completed') && (
+              <Safety rideId={r.id} summary={`${r.pickup} to ${r.dropoff}`} />
             )}
           </Card>
         );

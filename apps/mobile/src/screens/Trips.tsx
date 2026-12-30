@@ -2,12 +2,15 @@ import { useCallback, useState } from 'react';
 import { Alert, Linking } from 'react-native';
 import { supabase } from '../supabase';
 import { Button, Card, Input, Line, naira, parseWhen, run, Screen, Title, useLoad, when } from '../ui';
+import { Safety } from '../safety';
+import Chat from './Chat';
 
 type Trip = { id: string; origin: string; destination: string; departs_at: string; price_per_seat: number;
   seats_left: number; driver_name: string; vehicle: string; mine: boolean; booked: boolean };
 type Contact = { full_name: string; phone: string; seats: number | null };
 
-export default function Trips({ isDriver }: { isDriver: boolean }) {
+export default function Trips({ myId, isDriver }: { myId: string; isDriver: boolean }) {
+  const [chat, setChat] = useState<string | null>(null);
   const [trips, setTrips] = useState<Trip[]>([]);
   const [contacts, setContacts] = useState<Record<string, Contact[]>>({});
   const [f, setF] = useState({ origin: '', destination: '', at: '', seats: '', price: '' });
@@ -34,6 +37,8 @@ export default function Trips({ isDriver }: { isDriver: boolean }) {
       await load();
     }
   };
+
+  if (chat) return <Chat tripId={chat} myId={myId} onBack={() => setChat(null)} />;
 
   return (
     <Screen busy={busy} onRefresh={refresh}>
@@ -62,6 +67,12 @@ export default function Trips({ isDriver }: { isDriver: boolean }) {
             <Button key={p.phone} plain label={`Call ${p.full_name}${p.seats ? ` (${p.seats} seat)` : ''}`}
               onPress={() => Linking.openURL(`tel:${p.phone}`)} />
           ))}
+          {(t.mine || t.booked) && (
+            <>
+              <Button label="Trip chat" onPress={() => setChat(t.id)} />
+              <Safety tripId={t.id} summary={`${t.origin} to ${t.destination}, ${when(t.departs_at)}, driver ${t.driver_name}, ${t.vehicle}`} />
+            </>
+          )}
           {t.booked && <Button plain label="Cancel my seat" onPress={() => act('cancel_booking', { p_trip: t.id })} />}
           {t.mine && <Button label="Trip finished" onPress={() => act('close_trip', { p_trip: t.id, p_cancel: false })} />}
           {t.mine && <Button plain label="Cancel trip" onPress={() => act('close_trip', { p_trip: t.id, p_cancel: true })} />}
