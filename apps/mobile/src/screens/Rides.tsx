@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
-import { Alert } from 'react-native';
+import { Alert, Text, View } from 'react-native';
 import { supabase } from '../supabase';
-import { Badge, Button, Card, Input, Line, naira, parseWhen, Price, Route, Row, run, Screen, Title, useLoad, when } from '../ui';
+import { Badge, Button, c, Card, Input, Line, naira, parseWhen, Price, Route, Row, run, Screen, Title, useLoad, when } from '../ui';
 import { Safety } from '../safety';
 import Chat from './Chat';
 
@@ -49,14 +49,14 @@ export default function Rides({ myId, isDriver }: { myId: string; isDriver: bool
 
   return (
     <Screen busy={busy} onRefresh={refresh}>
-      <Card>
-      <Title>Where to?</Title>
+      <View style={{ backgroundColor: c.text, borderRadius: 24, padding: 18, gap: 10 }}>
+      <Text style={{ color: c.brand, fontSize: 26, fontWeight: '900' }}>Where are you going?</Text>
       <Input placeholder="Pickup" value={pickup} onChangeText={setPickup} />
       <Input placeholder="Drop-off" value={dropoff} onChangeText={setDropoff} />
       <Input placeholder="Your fare (₦)" keyboardType="number-pad" value={fare} onChangeText={setFare} />
       <Input placeholder="Later? 2027-03-08 07:30 (optional)" value={later} onChangeText={setLater} />
       <Button label="Find a driver" onPress={request} />
-      </Card>
+      </View>
 
       <Title>{isDriver ? 'Rides and requests' : 'Your rides'}</Title>
       {rides.length === 0 && <Line dim>Nothing here yet.</Line>}

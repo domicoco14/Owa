@@ -10,7 +10,7 @@ import Profile, { Me } from './src/screens/Profile';
 import Rides from './src/screens/Rides';
 import Trips from './src/screens/Trips';
 import { configured, supabase } from './src/supabase';
-import { Button, c, Line, Screen } from './src/ui';
+import { Button, c, Line, Logo, Screen } from './src/ui';
 
 const TABS = ['Rides', 'Carpool', 'Drive', 'Profile'] as const;
 const ICONS = { Rides: 'car-outline', Carpool: 'people-outline', Drive: 'speedometer-outline', Profile: 'person-outline' } as const;
@@ -49,9 +49,9 @@ function Main({ userId }: { userId: string }) {
   const isDriver = app?.status === 'approved';
   return (
     <View style={{ flex: 1 }}>
-      <View style={{ paddingHorizontal: 18, paddingVertical: 12 }}>
-        <Text style={{ color: c.text, fontSize: 26, fontWeight: '900' }}>Ówà<Text style={{ color: c.brand }}>.</Text></Text>
-        <Text style={{ color: c.dim }}>Hello, {me.full_name.split(' ')[0]}</Text>
+      <View style={{ paddingHorizontal: 18, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <Logo width={92} />
+        <Text style={{ color: c.text, fontWeight: '700' }}>Hello, {me.full_name.split(' ')[0]}</Text>
       </View>
       <View style={{ flex: 1 }}>
         {tab === 'Rides' && <Rides myId={userId} isDriver={isDriver} />}
@@ -59,11 +59,13 @@ function Main({ userId }: { userId: string }) {
         {tab === 'Drive' && <Driver mine={app} isAdmin={isAdmin} onChange={load} />}
         {tab === 'Profile' && <Profile me={me} onSaved={load} />}
       </View>
-      <View style={{ flexDirection: 'row', borderTopWidth: 1, borderColor: '#263048' }}>
+      <View style={{ flexDirection: 'row', borderTopWidth: 1, borderColor: c.line, backgroundColor: c.card }}>
         {TABS.map((t) => (
           <Pressable key={t} accessibilityRole="tab" onPress={() => setTab(t)} style={{ flex: 1, padding: 10, alignItems: 'center', gap: 2 }}>
-            <Ionicons name={ICONS[t]} size={22} color={tab === t ? c.brand : c.dim} />
-            <Text style={{ color: tab === t ? c.brand : c.dim, fontWeight: '700', fontSize: 12 }}>{t}</Text>
+            <View style={{ paddingHorizontal: 18, paddingVertical: 4, borderRadius: 99, backgroundColor: tab === t ? c.brand : 'transparent' }}>
+              <Ionicons name={ICONS[t]} size={22} color={tab === t ? c.text : c.dim} />
+            </View>
+            <Text style={{ color: tab === t ? c.text : c.dim, fontWeight: '700', fontSize: 12 }}>{t}</Text>
           </Pressable>
         ))}
       </View>
@@ -81,7 +83,7 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
-        <StatusBar style="light" />
+        <StatusBar style="dark" />
         {!configured ? (
           <Screen><Line>Setup needed: add your Supabase address and public key to apps/mobile/.env</Line></Screen>
         ) : session ? (

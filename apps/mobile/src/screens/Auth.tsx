@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { Alert, Image } from 'react-native';
+import { Alert, View } from 'react-native';
 import { supabase } from '../supabase';
-import { Button, Input, Line, Screen, Title } from '../ui';
+import { Button, Card, Input, Line, Logo, Screen, Title } from '../ui';
 
 export default function Auth() {
   const [email, setEmail] = useState('');
@@ -17,13 +17,17 @@ export default function Auth() {
 
   return (
     <Screen>
-      <Image source={require('../../assets/owa-logo.png')} style={{ width: 140, height: 140, alignSelf: 'center' }} resizeMode="contain" />
-      <Title>{joining ? 'Create your account' : 'Sign in to Ówà'}</Title>
-      <Input placeholder="Email" autoCapitalize="none" keyboardType="email-address" value={email} onChangeText={setEmail} />
-      <Input placeholder="Password" secureTextEntry value={password} onChangeText={setPassword} />
-      <Button label={joining ? 'Create account' : 'Sign in'} onPress={submit} />
+      <View style={{ alignItems: 'center', gap: 8, paddingVertical: 28 }}>
+        <Logo width={230} />
+        <Line dim>Share rides. Split costs.</Line>
+      </View>
+      <Card>
+        <Title>{joining ? 'Create your account' : 'Welcome back'}</Title>
+        <Input placeholder="Email" autoCapitalize="none" keyboardType="email-address" value={email} onChangeText={setEmail} />
+        <Input placeholder="Password" secureTextEntry value={password} onChangeText={setPassword} />
+        <Button label={joining ? 'Create account' : 'Sign in'} onPress={submit} />
+      </Card>
       <Button plain label={joining ? 'I already have an account' : 'New here? Create an account'} onPress={() => setJoining(!joining)} />
-      <Line dim>Phone number sign-in needs a paid SMS provider and will be added later.</Line>
     </Screen>
   );
 }

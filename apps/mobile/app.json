@@ -5,7 +5,7 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "dark",
+    "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.owa.ryde"
@@ -13,8 +13,8 @@
     "android": {
       "package": "com.owa.ryde",
       "adaptiveIcon": {
-        "backgroundColor": "#0B0F19",
-        "foregroundImage": "./assets/icon.png"
+        "backgroundColor": "#FFFFFF",
+        "foregroundImage": "./assets/adaptive-icon.png"
       }
     },
     "extra": {
