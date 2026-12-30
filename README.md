@@ -1,58 +1,43 @@
-# Turborepo Tailwind CSS starter
+# Ówà
 
-This Turborepo starter is maintained by the Turborepo core team.
+A mobile app (Android and iPhone) for carpooling and fare-offer rides in Nigeria.
 
-## Using this example
+## What works in this code
+- Email sign-up and sign-in, profile
+- Driver application, and approval by an admin inside the app
+- Ride requests (now or later), driver price offers, accept, cancel, finish
+- Carpool trips: post, book one seat, cancel
+- Phone calls between matched people, and chat on private rides
 
-Run the following command:
+It type-checks and bundles for Android, and the database rules have local tests.
+**It has not yet been run on a phone or against a live Supabase project.**
 
-```sh
-npx create-turbo@latest -e with-tailwind
-```
+## Not built yet
+Split ride, live map tracking, Paystack, BVN and licence checks, phone (SMS) sign-in,
+ratings, reporting, trip sharing, emergency button, notifications, carpool chat,
+account deletion, and an admin page for complaints and suspensions.
 
-## What's inside?
+## Setup
+1. Create a **new** project at supabase.com (new keys, clean database).
+2. In its SQL Editor, run `supabase/migrations/0001_owa_mobile.sql`.
+3. Copy `apps/mobile/.env.example` to `apps/mobile/.env` and fill in the project URL and public key.
+4. In `apps/mobile`: run `npm install`, then `npm start`, and open it with Expo Go.
+5. To make yourself an admin, sign up in the app, find your user ID in Supabase under
+   Authentication, then run: `insert into public.admins values ('YOUR-USER-ID');`
 
-This Turborepo includes the following packages/apps:
+Cloud builds with EAS read `.env` values only if you also add them as EAS environment variables.
 
-### Apps and Packages
+## Old website and old database
+The website was removed from this branch; it is still in the Git history.
+- Run `supabase/lockdown_old_project.sql` in the **old** project to close public access
+  (the old website stops working). Storage buckets are not covered: check them by hand.
+- Old passwords and keys are still in the public history. Change or delete them, or delete
+  the old project once you have saved anything you need. Restrict or delete the Google Maps keys.
 
-- `docs`: a [Next.js](https://nextjs.org/) app with [Tailwind CSS](https://tailwindcss.com/)
-- `web`: another [Next.js](https://nextjs.org/) app with [Tailwind CSS](https://tailwindcss.com/)
-- `ui`: a stub React component library with [Tailwind CSS](https://tailwindcss.com/) shared by both `web` and `docs` applications
-- `@repo/eslint-config`: `eslint` configurations (includes `eslint-config-next` and `eslint-config-prettier`)
-- `@repo/typescript-config`: `tsconfig.json`s used throughout the monorepo
+## Checking the database rules
+On an empty local Postgres database, run `supabase/tests/stub.sql`, then the migration,
+then `supabase/tests/access_test.sql`.
 
-Each package/app is 100% [TypeScript](https://www.typescriptlang.org/).
-
-### Building packages/ui
-
-This example is set up to produce compiled styles for `ui` components into the `dist` directory. The component `.tsx` files are consumed by the Next.js apps directly using `transpilePackages` in `next.config.ts`. This was chosen for several reasons:
-
-- Make sharing one `tailwind.config.ts` to apps and packages as easy as possible.
-- Make package compilation simple by only depending on the Next.js Compiler and `tailwindcss`.
-- Ensure Tailwind classes do not overwrite each other. The `ui` package uses a `ui-` prefix for it's classes.
-- Maintain clear package export boundaries.
-
-Another option is to consume `packages/ui` directly from source without building. If using this option, you will need to update the `tailwind.config.ts` in your apps to be aware of your package locations, so it can find all usages of the `tailwindcss` class names for CSS compilation.
-
-For example, in [tailwind.config.ts](packages/tailwind-config/tailwind.config.ts):
-
-```js
-  content: [
-    // app content
-    `src/**/*.{js,ts,jsx,tsx}`,
-    // include packages if not transpiling
-    "../../packages/ui/*.{js,ts,jsx,tsx}",
-  ],
-```
-
-If you choose this strategy, you can remove the `tailwindcss` and `autoprefixer` dependencies from the `ui` package.
-
-### Utilities
-
-This Turborepo has some additional tools already setup for you:
-
-- [Tailwind CSS](https://tailwindcss.com/) for styles
-- [TypeScript](https://www.typescriptlang.org/) for static type checking
-- [ESLint](https://eslint.org/) for code linting
-- [Prettier](https://prettier.io) for code formatting
+## Before launch
+Confirm the app ID (`com.owa.ryde` here; an older config used `com.owa.ride`), and have a
+developer review the security.

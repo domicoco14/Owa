@@ -1,0 +1,91 @@
+import { useCallback, useState } from 'react';
+import { Alert } from 'react-native';
+import { supabase } from '../supabase';
+import { Button, Card, Input, Line, naira, parseWhen, run, Screen, Title, useLoad, when } from '../ui';
+import Chat from './Chat';
+
+type Ride = { id: string; passenger_id: string; driver_id: string | null; pickup: string; dropoff: string;
+  offered_fare: number; agreed_fare: number | null; scheduled_for: string | null; status: string };
+type Offer = { id: string; amount: number; driver_name: string; vehicle: string; plate_number: string };
+
+export default function Rides({ myId, isDriver }: { myId: string; isDriver: boolean }) {
+  const [rides, setRides] = useState<Ride[]>([]);
+  const [offers, setOffers] = useState<Record<string, Offer[]>>({});
+  const [amounts, setAmounts] = useState<Record<string, string>>({});
+  const [chat, setChat] = useState<string | null>(null);
+  const [pickup, setPickup] = useState('');
+  const [dropoff, setDropoff] = useState('');
+  const [fare, setFare] = useState('');
+  const [later, setLater] = useState('');
+
+  const load = useCallback(async () => {
+    const { data } = await supabase.from('ride_requests').select('*')
+      .in('status', ['open', 'accepted']).order('created_at', { ascending: false });
+    if (!data) return;
+    setRides(data);
+    const mine = data.filter((r) => r.passenger_id === myId && r.status === 'open');
+    const results = await Promise.all(mine.map((r) => supabase.rpc('offers_for', { p_request: r.id })));
+    setOffers(Object.fromEntries(mine.map((r, i) => [r.id, results[i].data ?? []])));
+  }, [myId]);
+  const { busy, refresh } = useLoad(load);
+
+  const act = async (fn: string, args: object) => { await run(supabase.rpc(fn, args)); await load(); };
+
+  const request = async () => {
+    const at = later.trim() ? parseWhen(later) : null;
+    if (later.trim() && !at) return Alert.alert('Check the time', 'Use this form: 2027-03-08 07:30');
+    if (!/^\d+$/.test(fare)) return Alert.alert('Check the fare', 'Type a whole number of naira.');
+    if (await run(supabase.rpc('request_ride', { p_pickup: pickup, p_dropoff: dropoff, p_fare: Number(fare), p_when: at }))) {
+      setPickup(''); setDropoff(''); setFare(''); setLater('');
+      await load();
+    }
+  };
+
+  if (chat) return <Chat rideId={chat} myId={myId} onBack={() => setChat(null)} />;
+
+  return (
+    <Screen busy={busy} onRefresh={refresh}>
+      <Title>Order a ride</Title>
+      <Input placeholder="Pickup" value={pickup} onChangeText={setPickup} />
+      <Input placeholder="Drop-off" value={dropoff} onChangeText={setDropoff} />
+      <Input placeholder="Your fare (₦)" keyboardType="number-pad" value={fare} onChangeText={setFare} />
+      <Input placeholder="Later? 2027-03-08 07:30 (optional)" value={later} onChangeText={setLater} />
+      <Button label="Find a driver" onPress={request} />
+
+      <Title>{isDriver ? 'Rides and requests' : 'Your rides'}</Title>
+      {rides.length === 0 && <Line dim>Nothing here yet.</Line>}
+      {rides.map((r) => {
+        const mine = r.passenger_id === myId;
+        return (
+          <Card key={r.id}>
+            <Line>{r.pickup} → {r.dropoff}</Line>
+            <Line dim>{naira(r.agreed_fare ?? r.offered_fare)} · {r.status}
+              {r.scheduled_for ? ` · ${when(r.scheduled_for)}` : ''}</Line>
+            {mine && r.status === 'open' && (offers[r.id] ?? []).map((o) => (
+              <Card key={o.id}>
+                <Line>{o.driver_name} asks {naira(o.amount)}</Line>
+                <Line dim>{o.vehicle} · {o.plate_number}</Line>
+                <Button label="Accept" onPress={() => act('accept_offer', { p_offer: o.id, p_amount: o.amount })} />
+              </Card>
+            ))}
+            {!mine && r.status === 'open' && (
+              <>
+                <Input placeholder={`Your price (they offer ${r.offered_fare})`} keyboardType="number-pad"
+                  value={amounts[r.id] ?? ''} onChangeText={(v) => setAmounts({ ...amounts, [r.id]: v })} />
+                <Button label="Send offer" onPress={() =>
+                  act('make_offer', { p_request: r.id, p_amount: Number(amounts[r.id] || r.offered_fare) })} />
+              </>
+            )}
+            {r.status === 'accepted' && <Button label="Call or chat" onPress={() => setChat(r.id)} />}
+            {r.status === 'accepted' && r.driver_id === myId && (
+              <Button plain label="Ride finished" onPress={() => act('complete_ride', { p_request: r.id })} />
+            )}
+            {(mine || r.driver_id === myId) && (
+              <Button plain label="Cancel ride" onPress={() => act('cancel_ride', { p_request: r.id })} />
+            )}
+          </Card>
+        );
+      })}
+    </Screen>
+  );
+}
